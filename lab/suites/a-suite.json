@@ -22,13 +22,13 @@
         "verdict": "supported",
         "tier": 0,
         "assertions": [
-          { "kind": "stdoutMatches", "command": 0, "pattern": "^\\d+" },
-          { "kind": "stdoutMatches", "command": 1, "pattern": "^\\d+" },
-          { "kind": "stdoutMatches", "command": 2, "pattern": "^\\d+" },
-          { "kind": "stdoutMatches", "command": 3, "pattern": "^\\d+" },
-          { "kind": "stdoutMatches", "command": 4, "pattern": "^\\d+" },
-          { "kind": "stdoutMatches", "command": 5, "pattern": "^\\d+" },
-          { "kind": "stdoutMatches", "command": 6, "pattern": "^\\d+" },
+          { "kind": "stdoutMatches", "command": 0, "pattern": "^2$" },
+          { "kind": "stdoutMatches", "command": 1, "pattern": "^8$" },
+          { "kind": "stdoutMatches", "command": 2, "pattern": "^17$" },
+          { "kind": "stdoutMatches", "command": 3, "pattern": "^1$" },
+          { "kind": "stdoutMatches", "command": 4, "pattern": "^4$" },
+          { "kind": "stdoutMatches", "command": 5, "pattern": "^4$" },
+          { "kind": "stdoutMatches", "command": 6, "pattern": "^2$" },
           { "kind": "deltaEmpty" }
         ]
       }
