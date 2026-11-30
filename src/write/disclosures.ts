@@ -97,12 +97,6 @@ export const DISCLOSURES = {
     why: "the requested state is the state — the caller got what they asked for and nothing follows",
   },
 
-  // ----------------------------------------------------------------- heading
-  "heading-placement-failed": {
-    tier: "warning",
-    why: "the heading landed somewhere the caller did not ask for; a follow-up move is needed",
-  },
-
   // ------------------------------------------------------------------- clone
   "clone-child-states-lost": {
     tier: "warning",

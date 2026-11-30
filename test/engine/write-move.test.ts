@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import type { AuditRecord } from "../../src/audit/schema.ts";
+import { undoToken, type AuditRecord } from "../../src/audit/schema.ts";
 import type { ThingsApiConfig } from "../../src/config.ts";
 import type { FingerprintStatus } from "../../src/db/fingerprint.ts";
 import type { ResolvedScope } from "../../src/read/scope.ts";
@@ -226,8 +226,15 @@ function membershipVector(): WriteVector {
   };
 }
 
-/** Native reorder vector: assigns ascending ranks to the wire id list. */
-function reorderVector(rankCol: `"index"` | "todayIndex" = `"index"`): WriteVector {
+/**
+ * Native reorder vector: assigns ascending ranks to the wire id list. `reverse`
+ * makes it a WRONG app — it ranks the list back to front, so the placement leg
+ * runs and lands an order the caller never asked for.
+ */
+function reorderVector(
+  rankCol: `"index"` | "todayIndex" = `"index"`,
+  fault: { reverse?: boolean } = {},
+): WriteVector {
   return {
     id: "applescript",
     matrix: {
@@ -235,7 +242,8 @@ function reorderVector(rankCol: `"index"` | "todayIndex" = `"index"`): WriteVect
     },
     async execute(invocation) {
       const matches = [...invocation.payload.matchAll(/with ids "([^"]+)"/g)];
-      const ids = matches.at(-1)?.[1]?.split(",") ?? [];
+      const wire = matches.at(-1)?.[1]?.split(",") ?? [];
+      const ids = fault.reverse === true ? wire.toReversed() : wire;
       let rank = 1;
       for (const uuid of ids) {
         fixture.db
@@ -727,19 +735,141 @@ describe("rule 5: placement honesty class in the result payload", () => {
     }
   });
 
-  it("without allow-experimental the project placement degrades to app-default (honest note)", async () => {
+  it("with no placement protocol available (experimental AND bounce off) the placement degrades to app-default (honest note)", async () => {
     const dest = seedProject(fixture.db, { title: "P" });
     const t = seedTodo(fixture.db, { title: "T", start: "inbox" });
-    const result = await runTodoMove(deps({ config: { ...config(), allowExperimental: false } }), {
-      uuids: [t],
-      destination: { kind: "project", ref: { uuid: dest } },
-    });
+    const result = await runTodoMove(
+      deps({ config: { ...config(), allowExperimental: false, bounceEnabled: false } }),
+      { uuids: [t], destination: { kind: "project", ref: { uuid: dest } } },
+    );
     expect(result.kind).toBe("move-ok");
     if (result.kind === "move-ok") {
       expect(result.placementClass).toBe("app-default");
       expect(result.note).toContain("allow-experimental");
     }
     expect(containerOf(t).project).toBe(dest); // membership always succeeds
+  });
+
+  it("without allow-experimental, a non-experimental fallback that ABORTS is a placement failure, not app-default", async () => {
+    // The fake vectors carry no `project.add`, so the PROJROOT fallback cannot
+    // create its scratch project and aborts. The membership landed; the requested
+    // top-of-bucket placement did not — that is a failure, never a `move-ok`.
+    const dest = seedProject(fixture.db, { title: "P" });
+    const t = seedTodo(fixture.db, { title: "T", start: "inbox" });
+    const result = await runTodoMove(deps({ config: { ...config(), allowExperimental: false } }), {
+      uuids: [t],
+      destination: { kind: "project", ref: { uuid: dest } },
+    });
+    expect(result.kind).toBe("move-placement-failed");
+    if (result.kind === "move-placement-failed") {
+      expect(result.failed[0]?.kind).toBe("bounce-aborted");
+      expect(result.detail).not.toContain("allow-experimental");
+      expect(result.membership[0]?.kind).toBe("ok");
+    }
+    expect(containerOf(t).project).toBe(dest); // membership still landed
+  });
+
+  it("a placement reorder that lands the WRONG order is a placement failure; the membership stays undoable", async () => {
+    // The fake reorder ranks the wire list in REVERSE: the placement leg runs,
+    // its read-after-write sees the wrong order, and the move must say so.
+    const dest = seedProject(fixture.db, { title: "Dest" });
+    seedTodo(fixture.db, { title: "resident", project: dest, index: 100 });
+    const t1 = seedTodo(fixture.db, { title: "T1", start: "inbox", index: 1 });
+    const t2 = seedTodo(fixture.db, { title: "T2", start: "inbox", index: 2 });
+    const result = await runTodoMove(
+      deps({ vectors: [membershipVector(), reorderVector(`"index"`, { reverse: true })] }),
+      { uuids: [t1, t2], destination: { kind: "project", ref: { uuid: dest } } },
+      { verifyTimeoutMs: 50 },
+    );
+    expect(result.kind).toBe("move-placement-failed");
+    if (result.kind !== "move-placement-failed") return;
+    expect(result.failed[0]?.kind).toBe("verify-failed");
+    expect(result.detail).toContain("not at the requested position");
+    expect(result.detail).not.toContain("allow-experimental");
+    expect(result.movees.map((m) => m.uuid)).toEqual([t1, t2]);
+    // The membership landed and each leg carries the undo token of its own
+    // audit record, so the move can still be reversed.
+    for (const t of [t1, t2]) expect(containerOf(t).project).toBe(dest);
+    expect(result.membership).toHaveLength(2);
+    for (const leg of result.membership) {
+      expect(leg.kind).toBe("ok");
+      if (leg.kind !== "ok") continue;
+      const record = auditRecords.find(
+        (r) => r.op === "todo.move" && r.uuid === leg.uuid && r.result === "ok",
+      );
+      expect(record).toBeDefined();
+      if (record !== undefined) expect(leg.undoToken).toBe(undoToken(record));
+    }
+  });
+
+  it("a mixed-stage per-sub-bucket placement that lands the wrong order is a placement failure", async () => {
+    const area = seedArea(fixture.db, "A");
+    seedTodo(fixture.db, { title: "resAny", area, start: "active", index: 100 });
+    seedTodo(fixture.db, { title: "resSome", area, start: "someday", index: 200 });
+    const any1 = seedTodo(fixture.db, { title: "any1", start: "active", index: 1 });
+    const any2 = seedTodo(fixture.db, { title: "any2", start: "active", index: 2 });
+    const somedayItem = seedTodo(fixture.db, { title: "some", start: "someday", index: 3 });
+    const r = await runTodoMove(
+      deps({ vectors: [membershipVector(), reorderVector(`"index"`, { reverse: true })] }),
+      {
+        uuids: [any1, any2, somedayItem],
+        destination: { kind: "area", ref: { uuid: area } },
+        position: { at: "first" },
+      },
+      { verifyTimeoutMs: 50 },
+    );
+    expect(r.kind).toBe("move-placement-failed");
+    if (r.kind === "move-placement-failed") {
+      expect(r.failed.length).toBeGreaterThan(0);
+      expect(r.detail).toContain("not at the requested position");
+      expect(r.detail).not.toContain("allow-experimental");
+    }
+  });
+});
+
+describe("membership move position ORDER (read back from ranks)", () => {
+  function seedDest(): { dest: string; r1: string; r2: string; r3: string } {
+    const dest = seedProject(fixture.db, { title: "Dest" });
+    const r1 = seedTodo(fixture.db, { title: "r1", project: dest, start: "active", index: 10 });
+    const r2 = seedTodo(fixture.db, { title: "r2", project: dest, start: "active", index: 20 });
+    const r3 = seedTodo(fixture.db, { title: "r3", project: dest, start: "active", index: 30 });
+    return { dest, r1, r2, r3 };
+  }
+
+  it("`todo move --to-project P --after <anchor>` lands the movee directly AFTER the anchor", async () => {
+    const { dest, r1, r2, r3 } = seedDest();
+    const m = seedTodo(fixture.db, { title: "m", start: "active", index: 1 });
+    const result = await runTodoMove(deps(), {
+      uuids: [m],
+      destination: { kind: "project", ref: { uuid: dest } },
+      position: { after: r1 },
+    });
+    expect(result.kind).toBe("move-ok");
+    expect(containerOf(m).project).toBe(dest);
+    expect(ascending(indexOrder([r1, m, r2, r3]))).toBe(true);
+  });
+
+  it("`todo move --to-project P --last` lands the movee BELOW every resident", async () => {
+    const { dest, r1, r2, r3 } = seedDest();
+    const m = seedTodo(fixture.db, { title: "m", start: "active", index: 1 });
+    const result = await runTodoMove(deps(), {
+      uuids: [m],
+      destination: { kind: "project", ref: { uuid: dest } },
+      position: { at: "last" },
+    });
+    expect(result.kind).toBe("move-ok");
+    expect(containerOf(m).project).toBe(dest);
+    expect(ascending(indexOrder([r1, r2, r3, m]))).toBe(true);
+  });
+
+  it("an in-place `todo move --after <anchor>` lands the movee directly AFTER the anchor", async () => {
+    const { r1, r2, r3 } = seedDest();
+    const result = await runInPlaceReorder(deps(), "todo.move", {
+      uuids: [r3],
+      position: { after: r1 },
+    });
+    expect(result.kind).toBe("move-ok");
+    expect(ascending(indexOrder([r1, r3, r2]))).toBe(true);
   });
 });
 

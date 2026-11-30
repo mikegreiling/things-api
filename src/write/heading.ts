@@ -13,7 +13,6 @@
  * <2s stopDate window (someday state survives the round-trip — P11a).
  */
 import { resolveTaskUuidPrefix } from "../read/queries.ts";
-import { attach, disclose, disclosuresOf } from "./disclosures.ts";
 import {
   runLockedComposite,
   runMutation,
@@ -30,12 +29,35 @@ import type {
 import { CASCADE_WINDOW_SECONDS } from "./reopen.ts";
 
 /**
+ * An add-heading whose CREATE landed but whose placement leg did not: the
+ * heading exists (its uuid is here, and `created` carries the verified create
+ * with its undo token), but it is not at the position the caller asked for.
+ * A failure, not a success with a warning — the caller asked for a position.
+ */
+export interface HeadingPlacementFailed {
+  kind: "heading-placement-failed";
+  op: "project.add-heading";
+  /** The created heading's uuid — the heading exists. */
+  uuid: string;
+  /** The verified create leg. */
+  created: MutationResult;
+  /** The `project.move-heading` leg that did not complete. */
+  failed: MutationResult;
+  detail: string;
+}
+
+export type AddHeadingResult = MutationResult | HeadingPlacementFailed;
+
+/**
  * Create a heading, then (when a placement is given) position it among the
  * project's headings with a `project.move-heading` leg — the "create +
  * move-heading leg" compilation of spec §2. Default (no placement) appends. The
- * create lands first and PERSISTS even if the placement leg fails (a failed
- * placement returns the created heading with a warning; it stays appended at the
- * end). Dry-run plans the create only.
+ * create lands first and PERSISTS even if the placement leg fails; a failed
+ * placement returns a `heading-placement-failed` result naming the created
+ * heading's uuid. Where the heading then sits depends on how far the placement
+ * leg got: a leg refused before it touched the app leaves it at the end, while a
+ * leg that ran part-way can leave it anywhere among the project's headings.
+ * Dry-run plans the create only.
  */
 export async function runAddHeading(
   deps: WriteDeps,
@@ -43,7 +65,7 @@ export async function runAddHeading(
   title: string,
   placement: HeadingPlacement | undefined,
   options: WriteOptions = {},
-): Promise<MutationResult> {
+): Promise<AddHeadingResult> {
   const create = await runMutation(deps, "project.add-heading", { project, title }, options);
   if (placement === undefined || create.kind !== "ok" || create.uuid === null) return create;
   const move = await runMutation(
@@ -53,17 +75,24 @@ export async function runAddHeading(
     options,
   );
   if (move.kind === "ok") return create;
-  const detail =
+  const why =
     move.kind === "blocked" || move.kind === "verify-failed"
-      ? move.detail
-      : `placement ${move.kind}`;
-  const bag = disclosuresOf(create);
-  disclose(
-    bag,
-    "heading-placement-failed",
-    `the heading was created but its placement leg failed (${detail}); it was appended at the end`,
-  );
-  return attach(create, bag);
+      ? `${move.kind}: ${move.detail}`
+      : move.kind;
+  const where =
+    move.kind === "blocked" || move.kind === "unsupported"
+      ? "it was left at the end of the project's headings"
+      : "it is in the project, but not at the requested position";
+  return {
+    kind: "heading-placement-failed",
+    op: "project.add-heading",
+    uuid: create.uuid,
+    created: create,
+    failed: move,
+    detail:
+      `the heading "${title}" was created (${create.uuid}), but placing it did not complete ` +
+      `(${why}); ${where}`,
+  };
 }
 
 export interface HeadingArchiveResult {

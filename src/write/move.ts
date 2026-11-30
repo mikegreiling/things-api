@@ -184,6 +184,25 @@ export interface MoveLegFailed {
   completed: MutationResult[];
 }
 
+/**
+ * A membership move whose membership legs LANDED but whose placement reorder RAN
+ * and did not complete (a `verify-failed` re-read, a mid-bounce `bounce-aborted`).
+ * The items are in the destination — `membership` carries those verified legs and
+ * their undo tokens — but their position there is not the one requested. A
+ * placement protocol that was never available (`blocked` before touching the app,
+ * `unsupported`) is NOT this: that stays a `move-ok` with an app-default class.
+ */
+export interface MovePlacementFailed {
+  kind: "move-placement-failed";
+  op: MoveOp;
+  movees: { uuid: string; title: string | null }[];
+  /** The membership legs that landed (verified; each carries its undo token). */
+  membership: MutationResult[];
+  /** The placement reorder leg(s) that ran and did not complete. */
+  failed: ReorderResult[];
+  detail: string;
+}
+
 export interface MoveDryRun {
   kind: "move-dry-run";
   op: MoveOp;
@@ -196,7 +215,7 @@ export interface MoveDryRun {
   };
 }
 
-export type MoveResult = MoveOk | MoveRefused | MoveLegFailed | MoveDryRun;
+export type MoveResult = MoveOk | MoveRefused | MoveLegFailed | MovePlacementFailed | MoveDryRun;
 
 // ------------------------------------------------------------- row helpers
 
@@ -3081,7 +3100,23 @@ async function finishPlacement(
         touchedSuffix(placement),
     };
   }
-  // The membership already landed; the placement protocol was unavailable
+  // The membership already landed. A placement leg that RAN and did not complete
+  // is a failure: the items are in the destination, but not where they were asked
+  // to be — never a success with an app-default label.
+  if (!placementUnavailable(placement)) {
+    return {
+      kind: "move-placement-failed",
+      op,
+      movees: moveeTitles,
+      membership,
+      failed: [placement],
+      detail:
+        `moved ${rows.length} item(s) into ${describeScope(landing)}, but placing them ` +
+        `(${describePosition(position)}) did not complete — ${placementFailureDetail(placement)}; ` +
+        "they are in the destination, but not at the requested position",
+    };
+  }
+  // The placement protocol was unavailable before it touched the app
   // (experimental off, or an app-side refusal). Honest degrade to app-default.
   return {
     kind: "move-ok",
@@ -3095,6 +3130,30 @@ async function finishPlacement(
       `was unavailable (${placement.kind}${placement.kind === "blocked" ? `: ${placement.detail}` : ""}) — ` +
       "placement fell back to app-default; enable it with `things config set allow-experimental true`",
   };
+}
+
+/**
+ * A placement reorder that never ran against the app: refused before dispatch
+ * (`blocked` — experimental off, a hazard, the lock) or with no vector
+ * (`unsupported`). Every other non-ok kind executed and did not complete.
+ */
+function placementUnavailable(placement: ReorderResult): boolean {
+  return placement.kind === "blocked" || placement.kind === "unsupported";
+}
+
+/** The failure detail of a placement leg that ran and did not complete. */
+function placementFailureDetail(placement: ReorderResult): string {
+  switch (placement.kind) {
+    case "verify-failed":
+      return `verify-failed (${placement.reason}): ${placement.detail}`;
+    case "bounce-aborted":
+      return (
+        `bounce-aborted: ${placement.detail} (placed: ${placement.placed.join(", ") || "none"}; ` +
+        `not placed: ${placement.remaining.join(", ") || "none"})`
+      );
+    default:
+      return placement.kind;
+  }
 }
 
 /** One stage sub-bucket of a mixed-stage landing: its reorder target + its rows. */
@@ -3128,7 +3187,9 @@ function groupByReorderTarget(
  * Place each stage-group of a mixed-stage membership move at the top/bottom of ITS
  * sub-bucket (spec §4 rule 4). Each group with a wired protocol runs its own
  * --first/--last reorder; a protocol-less group is honest app-default. The note
- * states every group's outcome (the rule-5 honesty surface).
+ * states every group's outcome (the rule-5 honesty surface). A group whose
+ * placement RAN and did not complete makes the whole move `move-placement-failed`
+ * (the other groups are still placed; the detail names each one's outcome).
  */
 async function placePerBucket(
   deps: WriteDeps,
@@ -3141,6 +3202,7 @@ async function placePerBucket(
 ): Promise<MoveResult> {
   const notes: string[] = [];
   const placements: ReorderResult[] = [];
+  const failed: ReorderResult[] = [];
   let anyGuaranteed = false;
   let anyDefault = false;
   for (const g of groups) {
@@ -3168,12 +3230,30 @@ async function placePerBucket(
       notes.push(
         `${describeScope(g.target)}: ${position.at} (${count})${touchedSuffix(placement)}`,
       );
-    } else {
+    } else if (placementUnavailable(placement)) {
       anyDefault = true;
       notes.push(
         `${describeScope(g.target)}: placement unavailable (${placement.kind}) — app-default`,
       );
+    } else {
+      failed.push(placement);
+      notes.push(
+        `${describeScope(g.target)}: placement did not complete (${count}) — ${placementFailureDetail(placement)}`,
+      );
     }
+  }
+  if (failed.length > 0) {
+    return {
+      kind: "move-placement-failed",
+      op,
+      movees: moveeTitles,
+      membership,
+      failed,
+      detail:
+        `moved ${moveeTitles.length} item(s) into the destination, but the per-sub-bucket ` +
+        `--${position.at} placement did not complete for ${failed.length} sub-bucket(s); those ` +
+        `items are in the destination, but not at the requested position: ${notes.join("; ")}`,
+    };
   }
   return {
     kind: "move-ok",

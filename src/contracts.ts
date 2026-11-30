@@ -271,6 +271,14 @@ export interface ErrorEnvelope {
      *    part-way: the items already placed, those not yet placed, and the cause.
      *  - `failed` / `completed` — a multi-leg move that failed mid-way: the leg
      *    that failed and the legs already completed before it.
+     *  - `movees` / `membership` / `failed` — a membership move whose items
+     *    landed in the destination but whose placement did not complete
+     *    (`verify-failed:placement`): the moved items, the verified membership
+     *    legs (with their undo tokens), and the placement leg(s) that failed.
+     *  - `uuid` / `created` / `failed` — an add-heading whose heading was created
+     *    but whose placement did not complete (`verify-failed:placement`): the
+     *    created heading's uuid, the verified create leg, and the failed
+     *    placement leg.
      *  - `capability` — a permissions-doctrine refusal: the prompt-free verdict
      *    (mode, provenance detail, host identity, remediation list) that made
      *    the call refuse before touching the app or the container.
@@ -286,6 +294,9 @@ export interface ErrorEnvelope {
       cause?: unknown;
       failed?: unknown;
       completed?: unknown[];
+      movees?: unknown[];
+      membership?: unknown[];
+      created?: unknown;
       // `interrupted` (TRACE1, #487): the signal that killed the write, the op +
       // resolved target + last UI step it was on, the honest outcome verdict, the
       // exact re-check command, and the local trace file reconstructing the run.

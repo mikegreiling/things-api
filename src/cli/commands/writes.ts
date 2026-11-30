@@ -56,6 +56,7 @@ import {
   type DisruptionTier,
   type EnvelopeMeta,
   type HeadingPlacement,
+  type HeadingPlacementFailed,
   type MovePosition,
   type MoveResult,
   type OperationKind,
@@ -411,8 +412,8 @@ function beginWriteInvocation(
 
 async function runWrite(
   opts: WriteFlagOpts,
-  fn: (client: ThingsClient) => Promise<ReorderResult>,
-  emitFn: (result: ReorderResult, opts: WriteFlagOpts, meta: EnvelopeMeta) => void = emitResult,
+  fn: (client: ThingsClient) => Promise<WriteOutcome>,
+  emitFn: (result: WriteOutcome, opts: WriteFlagOpts, meta: EnvelopeMeta) => void = emitResult,
 ): Promise<void> {
   if (!opIdOk(opts)) return;
   const started = Date.now();
@@ -592,8 +593,36 @@ function emitDisclosures(result: {
   }
 }
 
-function emitResult(result: ReorderResult, opts: WriteFlagOpts, meta: EnvelopeMeta): void {
+/**
+ * Every outcome a single-write command renders: a mutation / reorder result, or
+ * an add-heading whose create landed and whose placement did not.
+ */
+type WriteOutcome = ReorderResult | HeadingPlacementFailed;
+
+function emitResult(result: WriteOutcome, opts: WriteFlagOpts, meta: EnvelopeMeta): void {
   switch (result.kind) {
+    case "heading-placement-failed": {
+      // The heading exists; its position is not the requested one. Exit 3, with
+      // the created heading's uuid and both legs in the detail.
+      if (opts.json) {
+        process.stdout.write(
+          `${JSON.stringify(
+            errorEnvelope(
+              {
+                code: "verify-failed:placement",
+                message: result.detail,
+                detail: { uuid: result.uuid, created: result.created, failed: result.failed },
+              },
+              meta,
+            ),
+          )}\n`,
+        );
+      } else {
+        process.stderr.write(`PLACEMENT FAILED: ${result.detail}\n`);
+      }
+      process.exitCode = ExitCode.VerifyFailed;
+      return;
+    }
     case "bounce-aborted": {
       if (opts.json) {
         process.stdout.write(
@@ -901,6 +930,33 @@ function emitMoveResult(result: MoveResult, opts: WriteFlagOpts, meta: EnvelopeM
         );
       } else {
         process.stderr.write(`MOVE FAILED: ${result.detail}\n`);
+      }
+      process.exitCode = ExitCode.VerifyFailed;
+      return;
+    }
+    case "move-placement-failed": {
+      // The membership landed; the placement did not. Exit 3 like any leg that
+      // ran and did not complete, with the landed legs (and their undo tokens)
+      // in the detail so the move stays reversible.
+      if (opts.json) {
+        process.stdout.write(
+          `${JSON.stringify(
+            errorEnvelope(
+              {
+                code: "verify-failed:placement",
+                message: result.detail,
+                detail: {
+                  movees: result.movees,
+                  membership: result.membership,
+                  failed: result.failed,
+                },
+              },
+              meta,
+            ),
+          )}\n`,
+        );
+      } else {
+        process.stderr.write(`PLACEMENT FAILED: ${result.detail}\n`);
       }
       process.exitCode = ExitCode.VerifyFailed;
       return;
@@ -1892,12 +1948,14 @@ export function registerWriteCommands(program: Command): void {
         "Un-archive a heading. --restore-children also reopens the children the archive " +
           "cascade resolved with it (identified by matching resolution timestamps; a " +
           "someday child comes back as someday). Children resolved at other times are " +
-          `never touched. <heading> is a ${HEADING_SEL_HELP}.`,
+          "never touched. Exit 3 if any child restore fails. " +
+          `<heading> is a ${HEADING_SEL_HELP}.`,
       )
       .option("--restore-children", "reopen cascade-resolved children too"),
   ).action(
     async (projectRef: string, sel: string, opts: WriteFlagOpts & Record<string, unknown>) => {
       if (opIdCompoundRefused(opts, "unarchive-heading")) return;
+      let childRestoreFailed = false;
       await runWrite(opts, async (c) => {
         const proj = c.resolve.project(projectRef);
         const h = c.resolve.heading(proj.uuid, sel);
@@ -1909,8 +1967,16 @@ export function registerWriteCommands(program: Command): void {
         for (const child of outcome.children) {
           process.stderr.write(`restored: ${child.title} (${child.result.kind})\n`);
         }
+        childRestoreFailed = outcome.children.some(
+          (child) => child.result.kind !== "ok" && child.result.kind !== "dry-run",
+        );
         return outcome.heading;
       });
+      // The heading came back but a child restore did not land — exit 3, as
+      // `project reopen --restore-children` does.
+      if (childRestoreFailed && process.exitCode === ExitCode.Ok) {
+        process.exitCode = ExitCode.VerifyFailed;
+      }
     },
   );
 
