@@ -74,7 +74,11 @@ const CERTIFICATION: Partial<Record<OperationKind, CertificationEntry>> = {
     // + reports success live; caveat: a →fixed reschedule with interval > 1 hits
     // the interval-field re-layout race (oddities §8l addendum) and fail-closes
     // honestly (verify-failed:mismatch, observed interval 1).
-    evidence: ["UI2-b", "UIC1-a", "UIC6-k", "UIC7-b"],
+    // GATE1 (golden-v5h/-v6h, Things 3.24/3.25, routed): a FREQUENCY change refused
+    // on the raw-AX transport (the interval field is rebuilt after the settle); the
+    // field is now re-resolved per attempt — 70/70 todo + project transitions per
+    // version, and `things undo` of a rule change re-drives it.
+    evidence: ["UI2-b", "UIC1-a", "UIC6-k", "UIC7-b", "GATE1"],
   },
   // UIFIX1 (golden-v5h/-v6h, Things 3.24/3.25, routed): the pair re-certified back
   // to back — the toggle's title lags the write, so each verb waits for its item.
@@ -86,7 +90,7 @@ const CERTIFICATION: Partial<Record<OperationKind, CertificationEntry>> = {
   // `Edit Rule…` popover item. UIC3-b's `text area 2` handle was 3.22-only.
   "project.reschedule-repeat": {
     status: "lab-certified",
-    evidence: ["UIC2-a", "UIC3-b", "UIC6-k", "UIFIX1"],
+    evidence: ["UIC2-a", "UIC3-b", "UIC6-k", "UIFIX1", "GATE1"],
   },
   "project.pause-repeat": { status: "lab-certified", evidence: ["UIC2-a", "UIC3-b", "UIFIX1"] },
   "project.resume-repeat": { status: "lab-certified", evidence: ["UIC2-a", "UIC3-b", "UIFIX1"] },

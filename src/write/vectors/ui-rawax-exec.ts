@@ -429,9 +429,26 @@ function opEnsureCheckbox(o){
  * rather than refused on the first miss (RDLAT2 §7c). RAWAX1 §5.2 measured why
  * that matters here: the raw \`AXFocused\` write returns AXError 0 and reads back
  * FALSE moments later, so a one-shot ask-and-type would have shipped.
+ *
+ * AND EVERY ATTEMPT RE-RESOLVES THE FIELD, WAITING FOR IT TO EXIST (GATE1,
+ * Things 3.24 and 3.25). A frequency switch in the Edit Rule… dialog can rebuild
+ * the cadence group AFTER the settle has already read two agreeing shapes — the
+ * pre-rebuild group agrees with itself. Two symptoms, both measured: the field
+ * resolved once is a dead element that never takes focus (3.25: weekly → daily
+ * refused 3 of 3), or the group is caught mid-rebuild with no numeric field at
+ * all (3.24: daily → weekly). The AppleScript transport re-resolves its path on
+ * every statement, which is why it never saw either. So the field is looked up
+ * again on every attempt, and a lookup that finds no field waits for one (the
+ * observable is the field itself — RDLAT2's settle law) before the lookup's own
+ * refusal is allowed to stand. A fresh resolve costs ~0.1 ms.
  */
+function rawResolveField(o){
+  var err = null;
+  for (var k=0;k<20;k++){
+    try { return rawResolve(rawOpRef(o)) } catch(e){ err = e; sleep(100) } }
+  throw err }
 function opTypeInto(o){
-  var tf = rawResolve(rawOpRef(o)), v = o.value;
+  var tf = rawResolveField(o), v = o.value;
   var v0 = rawSv(tf, 'AXValue'); RAWAX_ELEMS += 1;
   if (v0 === v){
     sleep(300);
@@ -439,6 +456,7 @@ function opTypeInto(o){
     if (v1 === v) return { verdict:'skipped', detail:'the field already held "' + v + '"' } }
   var gotFocus = false;
   for (var i=0;i<o.attempts;i++){
+    if (i > 0) tf = rawResolveField(o);
     rawAssertFront(o.what);
     rawAskFocus(tf);
     sleep(150);

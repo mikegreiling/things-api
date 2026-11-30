@@ -418,4 +418,31 @@ describe("the defects the routed arm caught", () => {
     expect(typeAt).toBeGreaterThan(proveAt);
     expect(loop).toContain("if (gotFocus){");
   });
+
+  it("re-resolves the field on every attempt and waits for it to exist, because a frequency switch can rebuild it AFTER the settle", () => {
+    // GATE1 (routed, golden-v6h / Things 3.25 and golden-v5h / 3.24): `todo
+    // reschedule-repeat` across a frequency change refused with "the field did not
+    // take keyboard focus" (3.25: weekly → daily 3 of 3) or with "0 numeric
+    // field(s)" (3.24: daily → weekly). The settle-group read two agreeing shapes
+    // of the PRE-rebuild group; the field resolved once was then a dead element, or
+    // the group was caught empty mid-rebuild. The AppleScript transport, which
+    // re-resolves its path on every statement, landed the same transitions.
+    const script = renderRawAxScript(everyOpProgram());
+    const helper = script.slice(script.indexOf("function rawResolveField(o)"));
+    const helperBody = helper.slice(0, helper.indexOf("function opTypeInto"));
+    // The lookup is retried while it throws, and its own refusal still stands at the end.
+    expect(helperBody).toContain(
+      "try { return rawResolve(rawOpRef(o)) } catch(e){ err = e; sleep(100) }",
+    );
+    expect(helperBody).toContain("throw err");
+    const loop = script.slice(script.indexOf("function opTypeInto"));
+    const body = loop.slice(0, loop.indexOf("\n}"));
+    expect(body).toContain("var tf = rawResolveField(o)");
+    const retryAt = body.indexOf("for (var i=0;i<o.attempts;i++){");
+    const reresolveAt = body.indexOf("if (i > 0) tf = rawResolveField(o);");
+    const askAt = body.indexOf("rawAskFocus(tf)");
+    expect(retryAt).toBeGreaterThanOrEqual(0);
+    expect(reresolveAt).toBeGreaterThan(retryAt);
+    expect(askAt).toBeGreaterThan(reresolveAt);
+  });
 });

@@ -28,8 +28,10 @@ EOF
 
 # s-suite drives the Apple Shortcuts proxies; its output-class probes run
 # headless on the golden's inherited Always-Allow, and its delete-class probes
-# are group:interactive (auto-skipped by lab:run).
-for suite in u a x o r e p s; do
+# are group:interactive (auto-skipped by lab:run). rc-suite holds the only
+# probes for the clear-reminder bounce fallback (RC01–RC03); it joined the gate
+# 2026-11-30 after a green run on golden-v6 (docs/lab/gate1-routed-gui-smoke.md).
+for suite in u a x o r e p s rc; do
   echo "[regress] === suite: $suite ==="
   npm run lab:run -- --suite "lab/suites/$suite-suite.json"
 done
@@ -40,8 +42,9 @@ done
 # identity, while every field host brokers the same primitives through the
 # deputy — and two releases shipped green-in-lab and broken-in-field on exactly
 # that difference (0.19.2's census, 0.20.7's `do shell script` sidecar). So both
-# arms run, and each is reported by name; the routed arm additionally drives one
-# real Repeat dialog through the broker.
+# arms run, and each is reported by name; the routed arm then runs the routed GUI
+# smoke, which drives EVERY GUI-driven operation through the broker with a database
+# check per step (lab/guest/routed-gui-smoke.sh, GATE1).
 #
 # The routed arm needs `things-lab-golden-v6h` — the helpers-granted layer over
 # v4 (docs/lab/helpgst1-helpers-in-guest.md) — and the host-built helper bundle.
