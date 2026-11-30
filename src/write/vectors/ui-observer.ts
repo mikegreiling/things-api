@@ -142,6 +142,17 @@ const SIDECAR_IDLE_MS = 60_000;
 /** How long the handshake is retried for while the sidecar binds its socket. */
 const HANDSHAKE_TIMEOUT_MS = 3_000;
 const HANDSHAKE_POLL_MS = 25;
+/** The handshake window in force — {@link HANDSHAKE_TIMEOUT_MS} outside tests. */
+let handshakeTimeoutMs = HANDSHAKE_TIMEOUT_MS;
+
+/**
+ * Test seam: shorten the handshake window (null restores the default), so a
+ * suite can exercise "spawned, never answered, fell back" without waiting out
+ * three real seconds per drive.
+ */
+export function setObserverHandshakeTimeoutForTests(ms: number | null): void {
+  handshakeTimeoutMs = ms ?? HANDSHAKE_TIMEOUT_MS;
+}
 /** Ceiling on one socket request, so a wedged sidecar cannot hold a drive. */
 const REQUEST_GRACE_MS = 5_000;
 /**
@@ -780,6 +791,16 @@ export function resetObserverAvailability(): void {
   availability = null;
 }
 
+/**
+ * Test seam: pin the SIDECAR tool probe's verdict, so a suite can take the
+ * sidecar branch whether or not this host has the Command Line Tools. The off
+ * switch and the routing decision still come first, exactly as in production;
+ * {@link resetObserverAvailability} undoes it.
+ */
+export function pinObserverAvailabilityForTests(choice: ObserverTransportChoice): void {
+  availability = choice;
+}
+
 /** Is the observer switched off by environment? */
 export function observerDisabled(env: NodeJS.ProcessEnv = process.env): boolean {
   const raw = (env[OBSERVER_ENV] ?? "").trim().toLowerCase();
@@ -1072,7 +1093,7 @@ export async function startObserver(
     registered: "?",
     pid: 0,
   };
-  const deadline = Date.now() + HANDSHAKE_TIMEOUT_MS;
+  const deadline = Date.now() + handshakeTimeoutMs;
   for (;;) {
     const reply = await request(session, `${token} hello`, 1_000);
     if (reply !== null && reply.ok) {

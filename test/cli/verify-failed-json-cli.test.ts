@@ -21,6 +21,34 @@ import { buildProgram } from "../../src/cli/main.ts";
 import { buildFixtureDb, type FixtureDb } from "../fixtures/build-db.ts";
 import { seedTodo } from "../fixtures/seed.ts";
 
+/**
+ * The simulator's refusal is a nonzero transport, so the pipeline runs its fixed
+ * 2 s recovery re-verify before reporting. This suite asserts the CLI's OUTPUT
+ * contract, not verify timing, and the CLI path has no poller seam of its own —
+ * so the poller defaults to a fake clock here (`sleep` advances it instead of
+ * waiting). Deadline arithmetic is untouched; a caller's own deps still win.
+ */
+vi.mock("../../src/write/verify/poller.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/write/verify/poller.ts")>();
+  return {
+    ...actual,
+    pollUntilVerified: (
+      evaluate: Parameters<typeof actual.pollUntilVerified>[0],
+      timeoutMs: number,
+      deps: Parameters<typeof actual.pollUntilVerified>[2] = {},
+    ) => {
+      let t = 0;
+      const fake = {
+        now: () => t,
+        sleep: async (ms: number) => {
+          t += ms;
+        },
+      };
+      return actual.pollUntilVerified(evaluate, timeoutMs, { ...fake, ...deps });
+    },
+  };
+});
+
 let fixture: FixtureDb;
 let stateDir: string;
 let stdout: string[];

@@ -25,6 +25,7 @@ import type {
 } from "../../src/write/vectors/types.ts";
 import { buildFixtureDb, type FixtureDb } from "../fixtures/build-db.ts";
 import { seedHeading, seedProject, seedTodo } from "../fixtures/seed.ts";
+import { fakeClockPoller } from "../fixtures/fake-clock-poller.ts";
 
 const NOW = new Date("2026-07-05T12:00:00Z");
 const NOW_EPOCH = Math.floor(NOW.getTime() / 1000);
@@ -95,6 +96,8 @@ function deps(vector: WriteVector, present: string[] = PROXIES): WriteDeps {
     isAppRunning: () => true,
     ensureRunning: async () => true,
     now: () => NOW,
+    // The transport-failure cells' 2 s recovery re-verify elapses on a fake clock.
+    poller: fakeClockPoller(),
     shortcutProxies: () => ({
       present,
       missing: PROXIES.filter((p) => !present.includes(p)),

@@ -7,8 +7,6 @@ export default defineConfig({
     // it the suite abandoned every fixture (and its -wal/-shm siblings) in the
     // temp dir — ~250k files by the time it was noticed, 2026-08-24.
     setupFiles: ["test/setup/fixture-sweep.ts"],
-    // Live tests only run when explicitly enabled (VM lab or opted-in host).
-    exclude: process.env["THINGS_LIVE"] ? [] : ["test/live/**"],
     // Render tests assert the plain-text skeleton; NO_COLOR beats any
     // FORCE_COLOR the invoking environment exports (src/cli/style.ts).
     // THINGS_API_HELPERS=false: the suite runs DIRECT regardless of the host's
