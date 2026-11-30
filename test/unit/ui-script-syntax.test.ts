@@ -118,10 +118,16 @@ describe.skipIf(!DARWIN)("every generated AppleScript compiles (NEXTPOP1)", () =
 
   // The filter above must never become the reason the suite is green. On a host
   // WITH Things every script is checked, app-addressed ones included.
-  it("checks the app-addressed scripts too wherever Things is installed", () => {
+  it("checks the app-addressed scripts too wherever Things is installed", (ctx) => {
     const appAddressed = everyUiScript().filter((s) => needsThingsDictionary(s.script));
     expect(appAddressed.length).toBeGreaterThan(0);
-    if (!thingsInstalled()) return;
+    // An explicit skip, not a silent pass: a host without Things (CI) has not
+    // checked these scripts, and the report should say so.
+    if (!thingsInstalled()) {
+      ctx.skip(
+        "Things is not installed, so its dictionary cannot compile the app-addressed scripts",
+      );
+    }
     const dir = mkdtempSync(join(tmpdir(), "ui-script-syntax-app-"));
     const failures = appAddressed
       .map((s, i) => ({ label: s.label, error: compileError(s.script, s.lang, dir, i) }))

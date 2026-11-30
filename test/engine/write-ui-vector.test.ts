@@ -39,6 +39,7 @@ import {
 import type { CompiledInvocation, UiRecipe, WriteVector } from "../../src/write/vectors/types.ts";
 import { buildFixtureDb, type FixtureDb } from "../fixtures/build-db.ts";
 import { seedTodo } from "../fixtures/seed.ts";
+import { fakeClockPoller } from "../fixtures/fake-clock-poller.ts";
 import {
   healthyScreen,
   isSheetOpenProbe,
@@ -49,6 +50,12 @@ import {
 } from "../fixtures/ui-state.ts";
 import { setInstalledThingsVersion } from "../../src/write/vectors/ui-shape.ts";
 import { GUARD_REFUSED_TAG, UI_STATE_MARKER } from "../../src/write/vectors/ui-state.ts";
+import {
+  pinObserverAvailabilityForTests,
+  resetObserverAvailability,
+  setObserverHandshakeTimeoutForTests,
+} from "../../src/write/vectors/ui-observer.ts";
+import { setTraceSink } from "../../src/trace/tracer.ts";
 
 /**
  * THIS SUITE CERTIFIES THE APPLESCRIPT TRANSPORT (RAWAX1, #695).
@@ -65,9 +72,19 @@ import { GUARD_REFUSED_TAG, UI_STATE_MARKER } from "../../src/write/vectors/ui-s
  * which asserts the seam this one cannot see: one script per merged GROUP, the
  * verdicts folding back into the driver, and the step trail rebuilt from the
  * per-op report.
+ *
+ * THE SETTLE OBSERVER IS PINNED OFF TOO. The mock runner accepts the
+ * `observer-spawn` hop but no sidecar socket ever exists, so on a host with the
+ * Command Line Tools every drive used to wait out the real three-second
+ * handshake before falling back to the polling settles — the same polling
+ * scripts the off switch produces outright. These cells are observer-DOWN cells
+ * and say so; the "spawned, never answered, fell back" path itself is pinned by
+ * the one cell below that switches the observer back on with a short handshake
+ * window, and in `test/unit/ui-observer.test.ts`.
  */
 beforeEach(() => {
   vi.stubEnv("THINGS_API_REPEAT_RAWAX", "0");
+  vi.stubEnv("THINGS_API_AX_OBSERVER", "0");
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -121,6 +138,8 @@ function deps(vector: WriteVector, cfg: ThingsApiConfig): WriteDeps {
     lockPath: join(tmpdir(), `things-api-ui-lock-${process.pid}-${lockSeq++}`),
     isAppRunning: () => true,
     ensureRunning: async () => true,
+    // The transport-failure cells' 2 s recovery re-verify elapses on a fake clock.
+    poller: fakeClockPoller(),
     now: () => NOW,
   };
 }
@@ -1568,6 +1587,74 @@ describe("ui driver — the measured Repeat-dialog shape fork (RDLG2)", () => {
       (c) => c.primitive === "press" && c.script?.includes("of menu 1 of menu item") === true,
     );
     expect(press?.script).toContain('menu item "Reschedule…"');
+  });
+});
+
+// ===========================================================================
+// THE SETTLE OBSERVER SPAWNED BUT SILENT (VOPAT2). Every other cell here pins
+// the observer OFF; this one switches it back on and takes the SIDECAR branch
+// whatever this host's tools are, with the handshake window shortened so the
+// cell costs milliseconds rather than the real three seconds. The mock accepts
+// the spawn hop but no socket ever answers — exactly what a sidecar that died
+// at birth looks like — and the drive must fall back to the polling scripts,
+// byte-identical to the ones the off switch produces, and still complete.
+// ===========================================================================
+describe("ui driver — a settle observer that never answers its handshake (VOPAT2)", () => {
+  afterEach(() => {
+    setTraceSink(null);
+    resetObserverAvailability();
+    setObserverHandshakeTimeoutForTests(null);
+  });
+
+  function happyRunner() {
+    return mockRunner((c) => {
+      if (isReach(c)) return ok("1 1 3");
+      if (c.primitive === "resolve" && c.script?.includes("sheetOpen") === true) return ok("false");
+      if (c.primitive === "resolve") return ok("true");
+      if (c.primitive === "assert-eligible") return ok("OK");
+      if (c.primitive === "wait") return ok("true");
+      if (c.primitive === "dialog-open") return ok(REPEAT_DIALOG_OPEN_STDOUT);
+      if (c.primitive === "probe-dialog-shape") return ok("next-popup");
+      return ok("OK");
+    });
+  }
+  const recipe = makeRepeatingRecipe("TODO-1", "weekly", 1, {
+    weekdays: ["tuesday", "thursday"],
+    next: "2026-09-22",
+  });
+
+  it("spawns the sidecar, times the handshake out, and drives the polling scripts to completion", async () => {
+    // The observer-off baseline: what the polling drive dispatches.
+    const off = happyRunner();
+    const offRes = await createUiVector(config(true), off.run).execute(invocation(recipe));
+    expect(offRes.exitCode).toBe(0);
+    expect(off.commands.some((c) => c.primitive === "observer-spawn")).toBe(false);
+
+    vi.stubEnv("THINGS_API_AX_OBSERVER", "auto");
+    pinObserverAvailabilityForTests({ transport: "sidecar", why: "" });
+    setObserverHandshakeTimeoutForTests(50);
+    const events: Record<string, unknown>[] = [];
+    setTraceSink({
+      path: "/dev/null",
+      startedAt: Date.now(),
+      write: (event) => events.push(event as Record<string, unknown>),
+      close: () => {},
+    });
+    const silent = happyRunner();
+    const res = await createUiVector(config(true), silent.run).execute(invocation(recipe));
+    expect(res.exitCode).toBe(0);
+    // The spawn hop WAS dispatched — this is the sidecar branch, not the off switch…
+    expect(silent.commands.filter((c) => c.primitive === "observer-spawn")).toHaveLength(1);
+    // …its handshake failed, and that is the one trace record saying why…
+    const observerEvents = events.filter((e) => e["phase"] === "ui-observer");
+    expect(observerEvents.map((e) => e["event"])).toEqual(["handshake-failed"]);
+    // …and every other hop is the polling drive, byte for byte.
+    expect(
+      silent.commands
+        .filter((c) => c.primitive !== "observer-spawn")
+        .map((c) => [c.primitive, c.script]),
+    ).toEqual(off.commands.map((c) => [c.primitive, c.script]));
+    expect(silent.commands.some((c) => c.script?.includes("obsWait") === true)).toBe(false);
   });
 });
 

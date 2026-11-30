@@ -44,6 +44,7 @@ import {
   seedTodo,
 } from "../fixtures/seed.ts";
 import { makeTempDir } from "../fixtures/temp-dir.ts";
+import { fakeClockPoller } from "../fixtures/fake-clock-poller.ts";
 
 const NOW = new Date("2026-07-05T12:00:00Z");
 const NOW_EPOCH = Math.floor(NOW.getTime() / 1000);
@@ -103,6 +104,8 @@ function deps(vector: WriteVector, overrides: Partial<WriteDeps> = {}): WriteDep
     isAppRunning: () => true,
     ensureRunning: async () => true,
     now: () => NOW,
+    // The transport-failure cells' 2 s recovery re-verify elapses on a fake clock.
+    poller: fakeClockPoller(),
     ...overrides,
   };
 }
