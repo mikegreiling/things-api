@@ -58,6 +58,11 @@ import {
  */
 beforeEach(() => {
   vi.stubEnv("THINGS_API_REPEAT_RAWAX", "0");
+  // Observer-DOWN cells: the mock accepts `observer-spawn` but no sidecar ever
+  // answers, so without the off switch every drive waited out the real 3 s
+  // handshake before falling back to these same polling scripts. The fallback
+  // path itself is pinned in write-ui-vector.test.ts and ui-observer.test.ts.
+  vi.stubEnv("THINGS_API_AX_OBSERVER", "0");
 });
 afterEach(() => {
   vi.unstubAllEnvs();

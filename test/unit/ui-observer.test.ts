@@ -23,7 +23,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
   type DeputySession,
@@ -41,12 +41,16 @@ import {
   parseSettleLog,
   observerTransport,
   observerTransportSync,
+  pinObserverAvailabilityForTests,
   resetObserverAvailability,
+  setObserverHandshakeTimeoutForTests,
   type SidecarSession,
   type SettleSpec,
   settleInjectorFor,
+  startObserver,
   stopObserver,
 } from "../../src/write/vectors/ui-observer.ts";
+import { setTraceSink } from "../../src/trace/tracer.ts";
 import {
   axProbeDialogShapeScript,
   axSelectNextOccurrenceScript,
@@ -106,6 +110,79 @@ describe("the transport decision", () => {
     const choice = observerTransportSync(routed);
     expect(choice.transport).toBe("none");
     expect(choice.why).toContain("deputy-routed");
+  });
+});
+
+/**
+ * ARMING THE SIDECAR, WHEN IT DOES NOT ARM. Null is never a refusal (see
+ * startObserver): these cells take the sidecar branch on any host by pinning the
+ * tool probe's verdict, and shorten the handshake window so the "spawned, never
+ * answered" cell costs milliseconds instead of the real three seconds.
+ */
+describe("arming a sidecar that does not answer", () => {
+  const DIRECT = {
+    THINGS_API_HELPERS: "false",
+    THINGS_API_STATE_DIR: mkdtempSync(join(tmpdir(), "obs-arm-")),
+  } as NodeJS.ProcessEnv;
+  const events: Record<string, unknown>[] = [];
+
+  beforeEach(() => {
+    resetDeputyRoutingForTests();
+    pinObserverAvailabilityForTests({ transport: "sidecar", why: "" });
+    setObserverHandshakeTimeoutForTests(50);
+    events.length = 0;
+    setTraceSink({
+      path: "/dev/null",
+      startedAt: Date.now(),
+      write: (event) => events.push(event as Record<string, unknown>),
+      close: () => {},
+    });
+  });
+  afterEach(() => {
+    setTraceSink(null);
+    resetObserverAvailability();
+    setObserverHandshakeTimeoutForTests(null);
+  });
+
+  it("spawned but never answered: retries the handshake to its deadline, then falls back", async () => {
+    const spawned: string[] = [];
+    const started = Date.now();
+    const session = await startObserver(async (command) => {
+      spawned.push(command.primitive);
+      return { ok: true, stdout: "spawned pid=4242", stderr: "" };
+    }, DIRECT);
+    expect(session).toBeNull();
+    expect(spawned).toEqual(["observer-spawn"]);
+    // The window was waited out (not skipped), and only the shortened one.
+    const waited = Date.now() - started;
+    expect(waited).toBeGreaterThanOrEqual(50);
+    expect(waited).toBeLessThan(2_000);
+    expect(events.map((e) => e["event"])).toEqual(["handshake-failed"]);
+  });
+
+  it("no Things process: falls back at once, without a handshake", async () => {
+    const session = await startObserver(
+      async () => ({ ok: true, stdout: "no-process", stderr: "" }),
+      DIRECT,
+    );
+    expect(session).toBeNull();
+    expect(events).toEqual([
+      { phase: "ui-observer", event: "spawn-failed", why: "Things is not running" },
+    ]);
+  });
+
+  it("the off switch beats a pinned sidecar verdict: nothing is spawned", async () => {
+    const spawned: string[] = [];
+    const session = await startObserver(
+      async (command) => {
+        spawned.push(command.primitive);
+        return { ok: true, stdout: "", stderr: "" };
+      },
+      { ...DIRECT, [OBSERVER_ENV]: "0" },
+    );
+    expect(session).toBeNull();
+    expect(spawned).toEqual([]);
+    expect(events.map((e) => e["event"])).toEqual(["unavailable"]);
   });
 });
 

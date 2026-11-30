@@ -710,7 +710,7 @@ describe("update --exception on a repeating to-do", () => {
       },
     };
     const result = await runTemplateExceptionWrite(
-      deps([failing, cnc.vector]),
+      deps([failing, cnc.vector], fastPoller()),
       template,
       { when: "2026-07-15" },
       {},
