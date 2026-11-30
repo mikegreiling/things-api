@@ -95,11 +95,13 @@ export type { ConfigKeyView } from "./config.ts";
 export type { UndoItemResult, UndoOptions, UndoPlan, UndoStep } from "./write/undo.ts";
 export type { BatchItemResult, BatchOp, BatchOptions, BatchResult } from "./write/batch.ts";
 export type { ReorderResult } from "./write/reorder.ts";
+export type { AddHeadingResult, HeadingPlacementFailed } from "./write/heading.ts";
 export type {
   MoveResult,
   MoveOk,
   MoveRefused,
   MoveLegFailed,
+  MovePlacementFailed,
   MoveDryRun,
   MovePosition,
   PlacementClass,

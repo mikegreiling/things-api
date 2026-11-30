@@ -151,6 +151,7 @@ import {
   runAddHeading,
   runHeadingArchive,
   runHeadingUnarchive,
+  type AddHeadingResult,
   type HeadingArchiveResult,
   type HeadingUnarchiveResult,
 } from "./write/heading.ts";
@@ -674,14 +675,16 @@ export interface ThingsClient {
      * `things setup` once first). A `placement` positions the new
      * heading among the project's headings via a native `move-heading` leg
      * (requires allow-experimental); omitted, it appends. Anchor uuids in the
-     * placement are resolved by the caller.
+     * placement are resolved by the caller. When the heading is created but the
+     * placement does not complete, the result is `heading-placement-failed`,
+     * carrying the created heading's uuid.
      */
     addHeading(
       project: ContainerRef,
       title: string,
       placement?: HeadingPlacement,
       options?: WriteOptions,
-    ): Promise<MutationResult>;
+    ): Promise<AddHeadingResult>;
     /** Rename a heading in place (works on archived headings too). */
     renameHeading(uuid: string, title: string, options?: WriteOptions): Promise<MutationResult>;
     /**

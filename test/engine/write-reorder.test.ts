@@ -658,6 +658,41 @@ describe("bounce reorder (verified when= round-trips)", () => {
     expect(summary?.result).toBe("verify-failed:mismatch");
   });
 
+  it("aborts at the item whose bounce leaves the placed prefix out of order, naming what is left", async () => {
+    const e1 = seedToday("E1", 10, { evening: true });
+    const e2 = seedToday("E2", 20, { evening: true });
+    const e3 = seedToday("E3", 30, { evening: true });
+    // Reverse dispatch: e3 bounces first, then e2, then e1. Right after e2's
+    // return leg, a concurrent reshuffle drops e3 ABOVE e2 — the placed prefix
+    // [e2, e3] now reads back out of order, and the run must stop THERE rather
+    // than bounce e1 on top of a broken order.
+    const { vector, calls } = bounceVector({
+      afterLeg: (payload, db) => {
+        if (payload.includes(`id=${e2}`) && payload.includes("when=evening")) {
+          db.prepare(
+            "UPDATE TMTask SET todayIndex = ?, userModificationDate = ? WHERE uuid = ?",
+          ).run(-1000, modClock++, e3);
+        }
+      },
+    });
+    const result = await runReorder(
+      deps([vector]),
+      { scope: "evening", uuids: [e1, e2, e3] },
+      { verifyTimeoutMs: 50 },
+    );
+    expect(result.kind).toBe("bounce-aborted");
+    if (result.kind === "bounce-aborted") {
+      expect(result.detail).toContain(`fell out of order after bouncing ${e2}`);
+      expect(result.placed).toEqual([e2, e3]);
+      expect(result.remaining).toEqual([e1]);
+      expect(result.cause).toBeNull();
+    }
+    // e1 was never bounced: two legs each for e3 and e2, none for e1.
+    expect(calls).toHaveLength(4);
+    expect(calls.some((c) => c.includes(`id=${e1}`))).toBe(false);
+    expect(auditRecords.find((r) => r.op === "reorder")?.result).toBe("verify-failed:mismatch");
+  });
+
   it("reports a stranded item when leg 2 fails", async () => {
     const e1 = seedToday("E1", 10, { evening: true });
     let legs = 0;
@@ -2425,9 +2460,18 @@ describe("day scope (SIT4 DAYBNC — the dated cross-container bounce)", () => {
       uuids: [c, a, b],
     });
     expect(fwd.kind).toBe("ok");
-    const rec = auditRecords.at(-1) as AuditRecord;
-    const plan = planUndo(rec, NOW);
+    // The forward run really changed the order: c, a, b.
+    expect(ascending(ranks([c, a, b]))).toBe(true);
+    const summary = auditRecords.find((r) => r.op === "reorder" && r.txn?.role === "summary");
+    const plan = planUndo(summary as NonNullable<typeof summary>, NOW);
     expect(plan.kind).toBe("invertible");
+    const inv = await runReorder(
+      deps([datedBounceVector().vector]),
+      plan.steps[0]?.params as unknown as ReorderParams,
+    );
+    expect(inv.kind).toBe("ok");
+    // Restored to the original relative order a < b < c.
+    expect(ascending(ranks([a, b, c]))).toBe(true);
   });
 
   it("dry-run describes the dated bounce without dispatching", async () => {

@@ -44,6 +44,7 @@ import {
   OMIT_EMPTY_NOTE,
   OP_ID_RE,
   opResult,
+  outcomeFailed,
   rescueStatus,
   OPERATION_KINDS,
   openThings,
@@ -238,6 +239,20 @@ function jsonResult(data: unknown): ToolResult {
 }
 
 /**
+ * A compound outcome whose payload is the full per-item account but where part
+ * of the work did not land: the same payload, flagged as an error — the MCP
+ * twin of a CLI command that prints its account and exits nonzero.
+ */
+function failedResult(result: ToolResult): ToolResult {
+  return { ...result, isError: true };
+}
+
+/** True when any per-child leg of a compound (reopen / unarchive) did not land. */
+function anyChildFailed(children: readonly { result: { kind: string } }[]): boolean {
+  return children.some((c) => c.result.kind !== "ok" && c.result.kind !== "dry-run");
+}
+
+/**
  * A read result: like {@link jsonResult}, but the entity payload passes through
  * the omit-empty transform (docs/design/contracts.md) so an empty optional
  * field is absent, not null/[]. Mutation results keep their own shape and use
@@ -364,7 +379,12 @@ function errorResult(error: {
    * disambiguation candidates / suggestions, and — on a failed GUI drive — the
    * step account (`steps`), which a failure always carries (#632).
    */
-  details?: { candidates?: unknown[]; suggestions?: string[]; steps?: string[] };
+  details?: {
+    candidates?: unknown[];
+    suggestions?: string[];
+    steps?: string[];
+    [field: string]: unknown;
+  };
 }): ToolResult {
   return { content: [{ type: "text", text: JSON.stringify(error) }], isError: true };
 }
@@ -453,6 +473,12 @@ function moveResult(result: MoveResult): ToolResult {
         code: "verify-failed",
         message: result.detail,
         remediation: `completed ${result.completed.length} leg(s) before the failure`,
+      });
+    case "move-placement-failed":
+      return errorResult({
+        code: "verify-failed:placement",
+        message: result.detail,
+        details: { movees: result.movees, membership: result.membership, failed: result.failed },
       });
   }
 }
@@ -2108,9 +2134,13 @@ export function createThingsMcpServer(options: McpServerOptions = {}): McpServer
           ...opts,
           ...(args.restore_children === true && { restoreChildren: true }),
         });
-        return outcome.project.kind === "ok" || outcome.project.kind === "dry-run"
-          ? jsonResult(outcome)
-          : mutationResult(outcome.project);
+        if (outcome.project.kind !== "ok" && outcome.project.kind !== "dry-run") {
+          return mutationResult(outcome.project);
+        }
+        // The project reopened but a child restore did not land: the CLI exits 3.
+        return anyChildFailed(outcome.children)
+          ? failedResult(jsonResult(outcome))
+          : jsonResult(outcome);
       }),
   );
 
@@ -2541,9 +2571,21 @@ export function createThingsMcpServer(options: McpServerOptions = {}): McpServer
             if (placementCount > 1) {
               return usage("pass at most one of first/last/before_heading/after_heading");
             }
-            return mutationResult(
-              await c.write.addHeading({ uuid: proj.uuid }, args.title, placement(), opts),
+            const added = await c.write.addHeading(
+              { uuid: proj.uuid },
+              args.title,
+              placement(),
+              opts,
             );
+            if (added.kind === "heading-placement-failed") {
+              // The heading exists; its position is not the requested one.
+              return errorResult({
+                code: "verify-failed:placement",
+                message: added.detail,
+                details: { uuid: added.uuid, created: added.created, failed: added.failed },
+              });
+            }
+            return mutationResult(added);
           }
           case "rename_heading": {
             if (args.heading === undefined || args.title === undefined) {
@@ -2575,9 +2617,11 @@ export function createThingsMcpServer(options: McpServerOptions = {}): McpServer
               args.restore_children === true ? { restoreChildren: true } : {},
               opts,
             );
-            return r.heading.kind === "ok" || r.heading.kind === "dry-run"
-              ? jsonResult(r)
-              : mutationResult(r.heading);
+            if (r.heading.kind !== "ok" && r.heading.kind !== "dry-run") {
+              return mutationResult(r.heading);
+            }
+            // The heading came back but a child restore did not land: the CLI exits 3.
+            return anyChildFailed(r.children) ? failedResult(jsonResult(r)) : jsonResult(r);
           }
           case "promote_heading": {
             if (args.heading === undefined)
@@ -3366,12 +3410,17 @@ export function createThingsMcpServer(options: McpServerOptions = {}): McpServer
         // chaining/undo summary, present only when the batch minted a token or
         // bound temp ids.
         const lines = batchResult.results.map(flattenBatchLine);
+        // Any failed line makes the call an error (the CLI exits nonzero for the
+        // same input); the per-line account stays the payload either way.
+        const flag = batchResult.results.some((r) => outcomeFailed(r.outcome))
+          ? failedResult
+          : (r: ToolResult) => r;
         const hasSummary =
           batchResult.undoToken !== undefined ||
           batchResult.resumption !== undefined ||
           Object.keys(batchResult.tempIdMapping).length > 0;
-        if (!hasSummary) return jsonResult(lines);
-        return {
+        if (!hasSummary) return flag(jsonResult(lines));
+        return flag({
           content: [
             { type: "text", text: JSON.stringify(lines) },
             {
@@ -3386,7 +3435,7 @@ export function createThingsMcpServer(options: McpServerOptions = {}): McpServer
               }),
             },
           ],
-        };
+        });
       }),
   );
 
@@ -3538,7 +3587,11 @@ export function createThingsMcpServer(options: McpServerOptions = {}): McpServer
           }),
           actor: mcpActor(),
         });
-        return jsonResult(items);
+        // A failed or partial inverse makes the call an error (the CLI exits 3);
+        // the per-item account stays the payload.
+        return items.some((i) => i.outcome === "failed" || i.outcome === "partial")
+          ? failedResult(jsonResult(items))
+          : jsonResult(items);
       }),
   );
 

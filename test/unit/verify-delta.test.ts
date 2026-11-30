@@ -695,6 +695,17 @@ describe("evaluateDelta — ordering", () => {
     });
   });
 
+  it("unsatisfied when two members TIE on rank (a tie is no order at all)", () => {
+    withDb((db) => {
+      // Equal ranks leave the app free to render either first, so the requested
+      // order is not established — strictly ascending is the bar.
+      const a = seedTodo(db, { index: 2 });
+      const b = seedTodo(db, { index: 2 });
+      const spec: DeltaSpec = { mode: "ordering", key: "index", sequence: [a, b] };
+      expect(evaluateDelta(spec, createDbReader(db), EMPTY_PRE).satisfied).toBe(false);
+    });
+  });
+
   it("unsatisfied when a member has no rank", () => {
     withDb((db) => {
       const a = seedTodo(db, { index: 1 });

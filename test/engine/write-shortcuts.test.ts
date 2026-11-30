@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { AuditRecord } from "../../src/audit/schema.ts";
 import type { ThingsApiConfig } from "../../src/config.ts";
 import type { FingerprintStatus } from "../../src/db/fingerprint.ts";
+import { runAddHeading } from "../../src/write/heading.ts";
 import { runMutation, type WriteDeps } from "../../src/write/pipeline.ts";
 import { createShortcutsVector } from "../../src/write/vectors/shortcuts.ts";
 import type {
@@ -173,6 +174,103 @@ describe("project.add-heading", () => {
       expect(result.plan.invocation).toContain("things-proxy-create-heading");
     }
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe("add-heading with a placement (runAddHeading)", () => {
+  /**
+   * A move-heading GUI-drive vector that WRONGLY does nothing: the drive is sent
+   * and reports success, but no heading moves — the placement's read-after-write
+   * never sees the requested order.
+   */
+  function inertMoveHeadingVector(): { vector: WriteVector; calls: CompiledInvocation[] } {
+    const calls: CompiledInvocation[] = [];
+    return {
+      calls,
+      vector: {
+        id: "ui",
+        drivesGui: true,
+        matrix: {
+          "project.move-heading": { support: "yes", disruption: 0, validation: "validated" },
+        },
+        async execute(invocation) {
+          calls.push(invocation);
+          return OK();
+        },
+      },
+    };
+  }
+
+  it("a placement leg that runs and does not land is heading-placement-failed, naming the created heading", async () => {
+    const proj = seedProject(fixture.db, { title: "Dest" });
+    seedHeading(fixture.db, { title: "First", project: proj, index: 1 });
+    seedHeading(fixture.db, { title: "Second", project: proj, index: 2 });
+    let created: string | null = null;
+    const { vector: create } = fakeVector(() => {
+      created = seedHeading(fixture.db, {
+        title: "New",
+        project: proj,
+        index: 3,
+        creationDate: NOW_EPOCH,
+      });
+      return OK();
+    });
+    const { vector: move, calls: moveCalls } = inertMoveHeadingVector();
+    const result = await runAddHeading(
+      {
+        ...deps(create),
+        vectors: [create, move],
+        config: { ...CONFIG, ui: { enabled: true } },
+        uiCapability: () => ({
+          mode: "helpers",
+          detail: "the helpers hold Accessibility and app control for System Events",
+          remediation: [],
+          host: { bundleId: "com.example.test", name: "TestHost" },
+        }),
+      },
+      { uuid: proj },
+      "New",
+      { position: "first" },
+      { verifyTimeoutMs: 50, dangerouslyDriveGui: true },
+    );
+    expect(moveCalls).toHaveLength(1); // the placement leg really ran
+    expect(result.kind).toBe("heading-placement-failed");
+    if (result.kind !== "heading-placement-failed") return;
+    expect(result.uuid).toBe(created);
+    expect(result.created.kind).toBe("ok");
+    expect(result.failed.kind).toBe("verify-failed");
+    expect(result.detail).toContain(`was created (${created})`);
+    expect(result.detail).toContain("not at the requested position");
+    expect(result.detail).not.toContain("appended at the end");
+  });
+
+  it("a placement leg refused before it touches the app is still heading-placement-failed (left at the end)", async () => {
+    const proj = seedProject(fixture.db, { title: "Dest" });
+    seedHeading(fixture.db, { title: "First", project: proj, index: 1 });
+    let created: string | null = null;
+    const { vector: create } = fakeVector(() => {
+      created = seedHeading(fixture.db, {
+        title: "New",
+        project: proj,
+        index: 2,
+        creationDate: NOW_EPOCH,
+      });
+      return OK();
+    });
+    const { vector: move, calls: moveCalls } = inertMoveHeadingVector();
+    // No GUI-drive opt-in: the move-heading leg is refused before dispatch.
+    const result = await runAddHeading(
+      { ...deps(create), vectors: [create, move] },
+      { uuid: proj },
+      "New",
+      { position: "first" },
+    );
+    expect(moveCalls).toHaveLength(0);
+    expect(result.kind).toBe("heading-placement-failed");
+    if (result.kind !== "heading-placement-failed") return;
+    expect(result.uuid).toBe(created);
+    expect(result.failed.kind).toBe("blocked");
+    expect(result.detail).toContain("left at the end");
   });
 });
 
