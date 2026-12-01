@@ -15,14 +15,26 @@
 //     Layering these in is what exercises the declared tolerances end-to-end,
 //     and reflects the real app's observed shape (provenance rsim-evidence).
 //
-// A hand-authored or clone-captured golden file (lab/simfid/app-golden/<id>.json
-// or the run's --app-deltas dir) OVERRIDES the derivation entirely.
+// A checked-in golden file (lab/simfid/app-golden/<id>.json, a FrozenGolden) or
+// the run's --app-deltas dir OVERRIDES the derivation entirely. Since SFORD1
+// every case has a checked-in file, labelled by what it is: `app-captured` (a
+// real clone capture, frozen) or `simulator-anchored` (this derivation, frozen —
+// a regression anchor against simulator edits that proves NOTHING about the app).
+// The derivation below is now only what `freeze.ts` freezes, and the fallback
+// for a newly added case before its first freeze.
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import type { SimfidCase } from "./cases.ts";
-import type { AppGolden, CellValue, NormalizedDelta, NormalizedRow, Provenance } from "./types.ts";
+import type {
+  AppGolden,
+  CellValue,
+  FrozenGolden,
+  NormalizedDelta,
+  NormalizedRow,
+  Provenance,
+} from "./types.ts";
 
 const REPO_ROOT = new URL("../..", import.meta.url).pathname;
 
@@ -88,24 +100,48 @@ function layerRecurrenceExtras(delta: NormalizedDelta): void {
   if (firstChild !== undefined) firstChild.fields["rt1_repeatingTemplate"] = templateRef;
 }
 
-/** Build the app golden for a case from its normalized sim delta + banked evidence. */
-export function deriveAppGolden(caseDef: SimfidCase, simNorm: NormalizedDelta): AppGolden {
-  // A hand-authored / clone-captured file wins.
-  const filePath = join(REPO_ROOT, "lab/simfid/app-golden", `${caseDef.id}.json`);
-  if (existsSync(filePath)) {
-    const delta = JSON.parse(readFileSync(filePath, "utf8")) as NormalizedDelta;
-    return {
-      caseId: caseDef.id,
-      op: caseDef.op,
-      provenance: {
-        source: "rsim-evidence",
-        ref: caseDef.evidence,
-        note: "hand-authored golden file",
-      },
-      delta,
-    };
-  }
+export const APP_GOLDEN_DIR = join(REPO_ROOT, "lab/simfid/app-golden");
 
+/** The checked-in golden for a case, if one exists (app-golden/<id>.json). */
+export function loadFrozenGolden(caseDef: SimfidCase): AppGolden | null {
+  const filePath = join(APP_GOLDEN_DIR, `${caseDef.id}.json`);
+  if (!existsSync(filePath)) return null;
+  const frozen = JSON.parse(readFileSync(filePath, "utf8")) as FrozenGolden;
+  if (frozen.anchor !== "app-captured" && frozen.anchor !== "simulator-anchored") {
+    throw new Error(`${filePath}: anchor must be "app-captured" or "simulator-anchored"`);
+  }
+  return {
+    caseId: caseDef.id,
+    op: caseDef.op,
+    provenance:
+      frozen.anchor === "app-captured"
+        ? {
+            source: "app-captured",
+            ref: `${frozen.source}${frozen.app !== undefined ? `, ${frozen.app}` : ""}`,
+            note: "checked-in app capture",
+          }
+        : {
+            source: "simulator-anchored",
+            ref: frozen.source,
+            note: "frozen simulator output — a regression anchor, NOT app-verified",
+          },
+    delta: frozen.delta,
+  };
+}
+
+/** Build the app golden for a case: a checked-in file wins, else the banked-evidence derivation. */
+export function deriveAppGolden(caseDef: SimfidCase, simNorm: NormalizedDelta): AppGolden {
+  return loadFrozenGolden(caseDef) ?? deriveFromEvidence(caseDef, simNorm);
+}
+
+/**
+ * The banked-evidence derivation alone (ignoring any checked-in file): the
+ * normalized sim delta, plus the documented app-only recurrence extras for the
+ * recurrence/subtree family. This is what `freeze.ts` freezes for the
+ * simulator-anchored cases — which is exactly why those files are labelled as
+ * simulator output and never as app truth.
+ */
+export function deriveFromEvidence(caseDef: SimfidCase, simNorm: NormalizedDelta): AppGolden {
   const delta = clone(simNorm);
   let provenance: Provenance;
   if (caseDef.family === "crud") {

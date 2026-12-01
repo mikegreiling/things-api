@@ -1,0 +1,37 @@
+{
+  "anchor": "simulator-anchored",
+  "source": "simulator output + suite-evidence derivation",
+  "evidence": "e-suite",
+  "delta": {
+    "inserted": [],
+    "deleted": [],
+    "changed": [
+      {
+        "placeholder": "todo:SF ToInbox#0",
+        "table": "TMTask",
+        "fields": [
+          {
+            "field": "project",
+            "before": "project:SF SrcProj#0",
+            "after": null
+          },
+          {
+            "field": "start",
+            "before": 1,
+            "after": 0
+          },
+          {
+            "field": "startDate",
+            "before": 132805760,
+            "after": null
+          },
+          {
+            "field": "userModificationDate",
+            "before": "date:2026-05-28",
+            "after": "date:2026-07-05"
+          }
+        ]
+      }
+    ]
+  }
+}

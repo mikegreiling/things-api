@@ -1,0 +1,71 @@
+{
+  "anchor": "app-captured",
+  "source": "simfid-clone-20261130-172909",
+  "app": "Things 3.25 (build 32500008) / things-lab-golden-v6",
+  "evidence": "SFORD1 clone capture; ORD-15/16 (PROJROOT)",
+  "delta": {
+    "inserted": [],
+    "deleted": [],
+    "changed": [
+      {
+        "placeholder": "todo:SF MP Kid A#0",
+        "table": "TMTask",
+        "fields": [
+          {
+            "field": "index",
+            "before": "idx:masked",
+            "after": "idx:masked"
+          },
+          {
+            "field": "userModificationDate",
+            "before": "date:2026-07-05",
+            "after": "date:2026-07-05"
+          }
+        ]
+      },
+      {
+        "placeholder": "todo:SF MP Kid B#0",
+        "table": "TMTask",
+        "fields": [
+          {
+            "field": "index",
+            "before": "idx:masked",
+            "after": "idx:masked"
+          },
+          {
+            "field": "userModificationDate",
+            "before": "date:2026-07-05",
+            "after": "date:2026-07-05"
+          }
+        ]
+      },
+      {
+        "placeholder": "todo:SF MP Movee#0",
+        "table": "TMTask",
+        "fields": [
+          {
+            "field": "index",
+            "before": "idx:masked",
+            "after": "idx:masked"
+          },
+          {
+            "field": "project",
+            "before": "project:SF MP Src#0",
+            "after": "project:SF MP Proj#0"
+          },
+          {
+            "field": "userModificationDate",
+            "before": "date:2026-07-05",
+            "after": "date:2026-07-05"
+          }
+        ]
+      }
+    ],
+    "order": {
+      "project": {
+        "before": ["SF MP Kid A", "SF MP Kid B", "SF MP Movee"],
+        "after": ["SF MP Movee", "SF MP Kid A", "SF MP Kid B"]
+      }
+    }
+  }
+}

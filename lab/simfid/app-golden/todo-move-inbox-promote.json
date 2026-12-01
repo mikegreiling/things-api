@@ -1,0 +1,32 @@
+{
+  "anchor": "simulator-anchored",
+  "source": "simulator output + suite-evidence derivation",
+  "evidence": "2026-07-17 filing-semantics fix (probe-backlog §C)",
+  "delta": {
+    "inserted": [],
+    "deleted": [],
+    "changed": [
+      {
+        "placeholder": "todo:SF FromInbox#0",
+        "table": "TMTask",
+        "fields": [
+          {
+            "field": "area",
+            "before": null,
+            "after": "area:SF FileArea#0"
+          },
+          {
+            "field": "start",
+            "before": 0,
+            "after": 1
+          },
+          {
+            "field": "userModificationDate",
+            "before": "date:2026-05-28",
+            "after": "date:2026-07-05"
+          }
+        ]
+      }
+    ]
+  }
+}

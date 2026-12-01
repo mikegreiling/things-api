@@ -1,0 +1,27 @@
+{
+  "anchor": "simulator-anchored",
+  "source": "simulator output + suite-evidence derivation",
+  "evidence": "e-suite",
+  "delta": {
+    "inserted": [
+      {
+        "placeholder": "area:SF Home#0|tag:sf-add1#0",
+        "table": "TMAreaTag",
+        "fields": {
+          "areas": "area:SF Home#0",
+          "tags": "tag:sf-add1#0"
+        }
+      },
+      {
+        "placeholder": "area:SF Home#0|tag:sf-add2#0",
+        "table": "TMAreaTag",
+        "fields": {
+          "areas": "area:SF Home#0",
+          "tags": "tag:sf-add2#0"
+        }
+      }
+    ],
+    "deleted": [],
+    "changed": []
+  }
+}

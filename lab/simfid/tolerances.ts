@@ -18,7 +18,17 @@ export interface ToleranceContext {
   app: CellValue | "—";
   /** The row's merged normalized fields (app wins; sim fills gaps) — role context. */
   rowFields: Record<string, CellValue>;
+  /** The case is an order case (cases.ts `order`), whose routes differ by design on ≥3.23. */
+  orderMode?: boolean;
+  /** Order cases: the fixture titles of the rows the case's containers order. */
+  orderTitles?: ReadonlySet<string>;
 }
+
+/** The fixture title a `todo:<title>#<n>` placeholder names, or null for any other kind. */
+const todoTitleOf = (placeholder: string): string | null => {
+  const m = /^todo:(.*)#\d+$/.exec(placeholder);
+  return m === null ? null : (m[1] ?? null);
+};
 
 export interface Tolerance {
   name: string;
@@ -119,6 +129,30 @@ export const TOLERANCES: Tolerance[] = [
         ctx.field === "userModificationDate" ||
         ctx.field === "stopDate";
       return isWallclock && isTimestampPresent(ctx.sim) && isTimestampPresent(ctx.app);
+    },
+  },
+  {
+    // ROUTE-DEPENDENT modification stamp on an order case (SFORD1). Under the
+    // simulator fence the reorder planner treats the private native reorder as
+    // available (src/write/reorder.ts `nativeReorderAvailable` — deliberate, so the
+    // bench is host-independent) and the simulator's native re-rank is
+    // userModificationDate-SILENT, the measured native law (ORD-13, LOGSORT). On
+    // Things ≥3.23 that command is inert, so the real CLI runs the SIT7 fallback
+    // (PROJROOT / INBOXBACK / SOMEBACK) or the when= bounce, and every one of those
+    // legs is a URL field-write or an AppleScript move that bumps the stamp (SIT7,
+    // ORD-15/16). So an ordered row the APP re-stamped and the SIMULATOR left alone
+    // is the route, not the applier. Narrow on purpose: order cases only, this one
+    // column, only rows the case's containers order, only app-bumped-to-a-date vs
+    // sim-unchanged. The reverse (the sim bumping a row the app left alone) is a
+    // DIVERGENT, and so is any difference in the order itself.
+    name: "reorder-route-umd",
+    evidence:
+      "SFORD1 (docs/lab/sford1-order-and-view-parity.md); ORD-13 native umd-silent vs SIT7/ORD-15/16 fallback legs",
+    applies(ctx) {
+      if (ctx.orderMode !== true || ctx.field !== "userModificationDate") return false;
+      const title = todoTitleOf(ctx.placeholder);
+      if (title === null || ctx.orderTitles?.has(title) !== true) return false;
+      return ctx.sim === "—" && isTimestampPresent(ctx.app);
     },
   },
 ];

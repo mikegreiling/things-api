@@ -13,9 +13,10 @@
 //     local-DATE buckets (the app backdates a minted instance to occurrence
 //     midnight while the simulator stamps write-time; both fall on the pinned
 //     day, so a bucket matches while an exact-epoch compare would not).
-//   - Ordering indexes (index/todayIndex) → ranks (inserted rows) or a masked
-//     token (changed rows): the app assigns real list positions, the simulator
-//     hardcodes 0 — only the relative order is a fidelity fact.
+//   - Ordering columns (index/todayIndex/todayIndexReferenceDate) → ranks
+//     (inserted rows) or a masked token (changed rows): a single row's position
+//     carries no order fact on its own. An ORDER case (cases.ts `order`) strips
+//     them instead and compares each container's final order (order.ts).
 
 import type {
   CellValue,
@@ -44,8 +45,12 @@ const FK_COLUMNS = new Set([
 /** Free-running wall-clock epoch columns → date buckets, not exact seconds. */
 const WALLCLOCK_COLUMNS = new Set(["creationDate", "userModificationDate", "stopDate"]);
 
-/** List-order columns → ranks. */
-const INDEX_COLUMNS = new Set(["index", "todayIndex"]);
+/**
+ * List-order columns → ranks. `todayIndexReferenceDate` is the Today comparator's
+ * cohort key (startBucket, tiRef DESC, todayIndex): an ORDER column, judged by an
+ * order case's projection (order.ts), never as a free-standing field.
+ */
+export const INDEX_COLUMNS = new Set(["index", "todayIndex", "todayIndexReferenceDate"]);
 
 const KIND_DEPTH: Record<EntityKind, number> = {
   area: 0,

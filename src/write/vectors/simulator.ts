@@ -506,6 +506,15 @@ function applyEntityUpdate(
       binds.push(joined);
     }
   }
+  // The when= re-entry placement law reads the row's start BEFORE this write.
+  const priorStart =
+    params.when === "anytime" || params.when === "someday"
+      ? (
+          sim.prepare("SELECT start FROM TMTask WHERE uuid = ?").get(params.uuid) as
+            | { start: number }
+            | undefined
+        )?.start
+      : undefined;
   if (params.when !== undefined) {
     // `when=today` aimed at a row that is ALREADY a flat arrived Today member is
     // a schedule NO-OP in the app — it rewrites neither `start` nor `startDate`
@@ -535,6 +544,177 @@ function applyEntityUpdate(
   sets.push("userModificationDate = ?");
   binds.push(ctx.nowEpoch);
   sim.prepare(`UPDATE TMTask SET ${sets.join(", ")} WHERE uuid = ?`).run(...binds, params.uuid);
+  if (priorStart !== undefined) placeWhenReentry(sim, params.uuid, priorStart);
+}
+
+// ------------------------------------------------- index re-entry placement
+//
+// SFORD1 (docs/lab/sford1-order-and-view-parity.md). The app gives a row a NEW
+// `index` whenever it re-enters a bucket, and where it lands is decided by the
+// destination's CONTAINMENT class, not by the mechanism (SIT7's general re-entry
+// law, matching ORD-4 §9h and SIT6): LOOSE-like buckets — the Inbox, the loose
+// Anytime/Someday lists, an area's direct members — FRONT-insert at the bucket
+// minimum; CONTAINERS — a project root, a heading — BACK-insert past the bucket
+// maximum. The simulator used to leave `index` untouched on every move and every
+// when= leg, so a membership-only move kept the row wherever it had been (golden-
+// v6 / 3.25 capture: a Today to-do moved into a project landed FIRST in the sim
+// and LAST in the app) and the when= bounce could not reorder anything at all
+// (the anytime reorder aborted with bounce-aborted on the sim side). Spacing is
+// the app's own 1000 (captured: inbox −2510 → −3510, project 1000 → 2000, area
+// −1000 → −2000). An EMPTY destination bucket is unmeasured, so the row keeps the
+// index it had rather than taking an invented one.
+
+const INDEX_STEP = 1000;
+
+/** Re-insert `uuid` at the front or back of the bucket `where` selects (itself excluded). */
+function reinsertIndex(
+  sim: DatabaseSync,
+  uuid: string,
+  where: string,
+  binds: (string | number)[],
+  placement: "front" | "back",
+): void {
+  const r = sim
+    .prepare(
+      `SELECT MIN("index") AS lo, MAX("index") AS hi FROM TMTask ` +
+        `WHERE type = 0 AND trashed = 0 AND uuid <> ? AND ${where}`,
+    )
+    .get(uuid, ...binds) as { lo: number | null; hi: number | null } | undefined;
+  if (r === undefined || r.lo === null || r.hi === null) return;
+  const index = placement === "front" ? r.lo - INDEX_STEP : r.hi + INDEX_STEP;
+  sim.prepare(`UPDATE TMTask SET "index" = ? WHERE uuid = ?`).run(index, uuid);
+}
+
+interface Containment {
+  start: number;
+  project: string | null;
+  area: string | null;
+  heading: string | null;
+}
+
+function containmentOf(sim: DatabaseSync, uuid: string): Containment | undefined {
+  return sim
+    .prepare("SELECT start, project, area, heading FROM TMTask WHERE uuid = ?")
+    .get(uuid) as Containment | undefined;
+}
+
+/**
+ * A `todo.move` membership leg's index placement, given the row's containment
+ * BEFORE the move (`prior`) and the destination it was just written to. A move
+ * into the bucket the row already occupies is a no-op on `index` (SIT7 INBOXBACK
+ * (a): a same-list `move … to "Inbox"` does not re-insert; §9l same-heading).
+ * `--no-heading` keeps the index (HEADSUB2: the unhead is clean, index preserved).
+ */
+function placeMoveReentry(
+  sim: DatabaseSync,
+  uuid: string,
+  prior: Containment,
+  dest: { kind: "inbox" | "loose" | "project" | "heading" | "area"; uuid?: string | null },
+): void {
+  const now = containmentOf(sim, uuid);
+  if (now === undefined) return;
+  switch (dest.kind) {
+    case "inbox": {
+      const wasInbox =
+        prior.start === 0 &&
+        prior.project === null &&
+        prior.area === null &&
+        prior.heading === null;
+      if (wasInbox) return;
+      // ORD-16 INBOXBACK + SFORD1 move-order-inbox: front of the Inbox.
+      reinsertIndex(
+        sim,
+        uuid,
+        "start = 0 AND project IS NULL AND area IS NULL AND heading IS NULL",
+        [],
+        "front",
+      );
+      return;
+    }
+    case "loose": {
+      if (prior.project === null && prior.area === null && prior.heading === null) return;
+      // SIT6 LOOSEPARK: a detach FRONT-inserts at the loose bucket of the row's stage.
+      reinsertIndex(
+        sim,
+        uuid,
+        "start = ? AND project IS NULL AND area IS NULL AND heading IS NULL",
+        [now.start],
+        "front",
+      );
+      return;
+    }
+    case "project": {
+      if (dest.uuid == null) return;
+      if (prior.project === dest.uuid && prior.heading === null) return;
+      // SIT7 PROJROOT + SFORD1 move-order-today-project: past the project root's max.
+      reinsertIndex(sim, uuid, "project = ? AND heading IS NULL", [dest.uuid], "back");
+      return;
+    }
+    case "heading": {
+      if (dest.uuid == null || prior.heading === dest.uuid) return;
+      // SIT6 HEADMOVE + SFORD1 move-order-heading: past the heading's max.
+      reinsertIndex(sim, uuid, "heading = ?", [dest.uuid], "back");
+      return;
+    }
+    case "area": {
+      if (dest.uuid == null) return;
+      if (prior.area === dest.uuid && prior.project === null && prior.heading === null) return;
+      // SIT7 AREABACK + SFORD1 move-order-area: front of the area's direct members.
+      reinsertIndex(
+        sim,
+        uuid,
+        "area = ? AND project IS NULL AND heading IS NULL",
+        [dest.uuid],
+        "front",
+      );
+      return;
+    }
+  }
+}
+
+/**
+ * A `when=anytime` / `when=someday` leg's index placement — only when the leg
+ * actually moves the row between stage buckets (its start changes). Loose rows and
+ * an area's direct members FRONT-insert into the destination stage (SIT7 SOMEBACK,
+ * ANYBNC, SIT7 arm 4); a project/heading child BACK-inserts on its way back to
+ * Anytime (BOUNCE2-h, SIT7 arm 3b) and keeps its index on the way to Someday (SIT7
+ * arm 3b: `when=someday` left the child's index unchanged).
+ */
+function placeWhenReentry(sim: DatabaseSync, uuid: string, priorStart: number): void {
+  const now = containmentOf(sim, uuid);
+  if (now === undefined || now.start === priorStart) return;
+  if (now.heading !== null || now.project !== null) {
+    if (now.start !== START.active) return;
+    if (now.heading !== null) {
+      reinsertIndex(sim, uuid, "heading = ? AND start = ?", [now.heading, now.start], "back");
+    } else {
+      reinsertIndex(
+        sim,
+        uuid,
+        "project = ? AND heading IS NULL AND start = ?",
+        [now.project as string, now.start],
+        "back",
+      );
+    }
+    return;
+  }
+  if (now.area !== null) {
+    reinsertIndex(
+      sim,
+      uuid,
+      "area = ? AND project IS NULL AND heading IS NULL AND start = ?",
+      [now.area, now.start],
+      "front",
+    );
+    return;
+  }
+  reinsertIndex(
+    sim,
+    uuid,
+    "start = ? AND project IS NULL AND area IS NULL AND heading IS NULL",
+    [now.start],
+    "front",
+  );
 }
 
 function setStatus(
@@ -1767,12 +1947,19 @@ const APPLIERS: Partial<Record<OperationKind, Applier>> = {
   ),
 
   "todo.move": op<"todo.move">((sim, params, ctx) => {
+    // The membership write, then the app's index re-entry placement for the
+    // destination (placeMoveReentry — SFORD1; the sim used to leave index as-is).
+    const prior = containmentOf(sim, params.uuid);
+    const place = (dest: Parameters<typeof placeMoveReentry>[3]): void => {
+      if (prior !== undefined) placeMoveReentry(sim, params.uuid, prior, dest);
+    };
     if (params.inbox === true) {
       sim
         .prepare(
           "UPDATE TMTask SET start = 0, startDate = NULL, startBucket = 0, project = NULL, area = NULL, heading = NULL, userModificationDate = ? WHERE uuid = ?",
         )
         .run(ctx.nowEpoch, params.uuid);
+      place({ kind: "inbox" });
       return;
     }
     if (params.loose === true) {
@@ -1781,6 +1968,7 @@ const APPLIERS: Partial<Record<OperationKind, Applier>> = {
           "UPDATE TMTask SET project = NULL, area = NULL, heading = NULL, userModificationDate = ? WHERE uuid = ?",
         )
         .run(ctx.nowEpoch, params.uuid);
+      place({ kind: "loose" });
       return;
     }
     if (params.noHeading === true) {
@@ -1815,6 +2003,7 @@ const APPLIERS: Partial<Record<OperationKind, Applier>> = {
           "UPDATE TMTask SET heading = ?, project = NULL, area = NULL, start = CASE WHEN start = 0 THEN 1 ELSE start END, userModificationDate = ? WHERE uuid = ?",
         )
         .run(h.resolved.uuid, ctx.nowEpoch, params.uuid);
+      place({ kind: "heading", uuid: h.resolved.uuid });
       return;
     }
     if (params.project !== undefined) {
@@ -1824,6 +2013,7 @@ const APPLIERS: Partial<Record<OperationKind, Applier>> = {
           "UPDATE TMTask SET project = ?, heading = NULL, area = NULL, start = CASE WHEN start = 0 THEN 1 ELSE start END, userModificationDate = ? WHERE uuid = ?",
         )
         .run(projUuid, ctx.nowEpoch, params.uuid);
+      place({ kind: "project", uuid: projUuid });
       return;
     }
     if (params.area !== undefined) {
@@ -1836,6 +2026,7 @@ const APPLIERS: Partial<Record<OperationKind, Applier>> = {
           "UPDATE TMTask SET area = ?, project = NULL, heading = NULL, start = CASE WHEN start = 0 THEN 1 ELSE start END, userModificationDate = ? WHERE uuid = ?",
         )
         .run(areaUuid, ctx.nowEpoch, params.uuid);
+      place({ kind: "area", uuid: areaUuid });
     }
   }),
 

@@ -171,6 +171,19 @@ fi
 echo "[simfid] collecting guest snapshots"
 lab_scp -r "admin@$IP:things-lab/simfid/run" "$ARTIFACTS/guest-run"
 
+# VIEWPAR1 — read-view parity, in the same clone (golden seed + the SIMFID order
+# fixtures + its own VP-* rows): the app's own ordered `to dos of list "<name>"`
+# beside the shipped read verb's --json, judged host-side against narrow,
+# commented expectations (lab/simfid/view-parity.ts). Read-only apart from the
+# VP-* seeds; serial; ~10 s.
+echo "[simfid] view parity: capturing app lists + CLI read verbs"
+lab_scp lab/guest/view-parity.py "admin@$IP:things-lab/simfid/view-parity.py"
+lab_ssh "$IP" "$LAB_WRITE_DIRECT python3 ~/things-lab/simfid/view-parity.py \
+  --node ~/things-lab/bin/node --app ~/things-lab/things-api --out ~/things-lab/simfid/view-parity.json" \
+  | tee "$ARTIFACTS/view-parity.log"
+VP_CAPTURE_EXIT=${PIPESTATUS[0]}
+lab_scp "admin@$IP:things-lab/simfid/view-parity.json" "$ARTIFACTS/view-parity.json" || VP_CAPTURE_EXIT=1
+
 echo "[simfid] ingesting → normalized app deltas"
 node lab/simfid/ingest-clone.ts "$ARTIFACTS/guest-run" "$APP_DELTAS"
 
@@ -179,5 +192,18 @@ node lab/simfid/main.ts --app-deltas "$APP_DELTAS" "${COMPARE_ARGS[@]+"${COMPARE
   | tee "$ARTIFACTS/verdicts.txt"
 COMPARE_EXIT=${PIPESTATUS[0]}
 
-echo "[simfid] DONE ($GOLDEN, comparator exit $COMPARE_EXIT) — artifacts in $ARTIFACTS"
-exit "$COMPARE_EXIT"
+echo "[simfid] judging view parity"
+VP_ARGS=()
+for a in "${COMPARE_ARGS[@]+"${COMPARE_ARGS[@]}"}"; do [ "$a" = "--gate" ] && VP_ARGS+=(--gate); done
+if [ "$VP_CAPTURE_EXIT" -ne 0 ]; then
+  echo "[simfid] VIEW PARITY CAPTURE FAILED (exit $VP_CAPTURE_EXIT) — see $ARTIFACTS/view-parity.log" >&2
+  VP_EXIT=1
+else
+  node lab/simfid/view-parity.ts "$ARTIFACTS/view-parity.json" "${VP_ARGS[@]+"${VP_ARGS[@]}"}" \
+    | tee "$ARTIFACTS/view-parity.txt"
+  VP_EXIT=${PIPESTATUS[0]}
+fi
+
+echo "[simfid] DONE ($GOLDEN, SIMFID comparator exit $COMPARE_EXIT, view parity exit $VP_EXIT) — artifacts in $ARTIFACTS"
+[ "$COMPARE_EXIT" -eq 0 ] && [ "$VP_EXIT" -eq 0 ] && exit 0
+exit 1

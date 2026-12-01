@@ -1,0 +1,102 @@
+{
+  "anchor": "simulator-anchored",
+  "source": "simulator output + rsim-evidence derivation",
+  "evidence": "RSIM1 (docs/lab/rsim-results.md)",
+  "delta": {
+    "inserted": [
+      {
+        "placeholder": "todo:SF Water Plants#1",
+        "table": "TMTask",
+        "fields": {
+          "type": 0,
+          "status": 0,
+          "stopDate": null,
+          "trashed": 0,
+          "title": "SF Water Plants",
+          "notes": "back porch first",
+          "start": 2,
+          "startDate": 132805248,
+          "startBucket": 0,
+          "reminderTime": null,
+          "deadline": null,
+          "index": "rank:0",
+          "todayIndex": "rank:0",
+          "todayIndexReferenceDate": null,
+          "area": "area:SF Garden#0",
+          "project": null,
+          "heading": null,
+          "checklistItemsCount": 0,
+          "openChecklistItemsCount": 0,
+          "rt1_repeatingTemplate": "todo:SF Water Plants#2",
+          "rt1_recurrenceRule": null,
+          "rt1_instanceCreationCount": 0,
+          "rt1_instanceCreationStartDate": null,
+          "rt1_nextInstanceStartDate": 69760,
+          "rt1_afterCompletionReferenceDate": null,
+          "creationDate": "date:2026-07-05",
+          "userModificationDate": "date:2026-07-05"
+        }
+      },
+      {
+        "placeholder": "todo:SF Water Plants#2",
+        "table": "TMTask",
+        "fields": {
+          "type": 0,
+          "status": 0,
+          "stopDate": null,
+          "trashed": 0,
+          "title": "SF Water Plants",
+          "notes": "back porch first",
+          "start": 2,
+          "startDate": null,
+          "startBucket": 0,
+          "reminderTime": null,
+          "deadline": null,
+          "index": "rank:0",
+          "todayIndex": "rank:0",
+          "todayIndexReferenceDate": null,
+          "area": "area:SF Garden#0",
+          "project": null,
+          "heading": null,
+          "checklistItemsCount": 0,
+          "openChecklistItemsCount": 0,
+          "rt1_repeatingTemplate": null,
+          "rt1_recurrenceRule": "rule:fixed;weekly;1;ts0;[d_m_w0o_]",
+          "rt1_instanceCreationCount": 1,
+          "rt1_instanceCreationStartDate": 132806144,
+          "rt1_nextInstanceStartDate": 132806144,
+          "rt1_afterCompletionReferenceDate": null,
+          "creationDate": "date:2026-07-05",
+          "userModificationDate": "date:2026-07-05"
+        }
+      },
+      {
+        "placeholder": "todo:SF Water Plants#1|tag:sf-chores#0",
+        "table": "TMTaskTag",
+        "fields": {
+          "tasks": "todo:SF Water Plants#1",
+          "tags": "tag:sf-chores#0"
+        }
+      },
+      {
+        "placeholder": "todo:SF Water Plants#2|tag:sf-chores#0",
+        "table": "TMTaskTag",
+        "fields": {
+          "tasks": "todo:SF Water Plants#2",
+          "tags": "tag:sf-chores#0"
+        }
+      }
+    ],
+    "deleted": [
+      {
+        "placeholder": "todo:SF Water Plants#0",
+        "table": "TMTask"
+      },
+      {
+        "placeholder": "todo:SF Water Plants#0|tag:sf-chores#0",
+        "table": "TMTaskTag"
+      }
+    ],
+    "changed": []
+  }
+}

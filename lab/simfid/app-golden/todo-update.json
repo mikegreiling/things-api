@@ -1,0 +1,42 @@
+{
+  "anchor": "simulator-anchored",
+  "source": "simulator output + suite-evidence derivation",
+  "evidence": "u-suite / e-suite",
+  "delta": {
+    "inserted": [],
+    "deleted": [],
+    "changed": [
+      {
+        "placeholder": "todo:SF New#0",
+        "table": "TMTask",
+        "fields": [
+          {
+            "field": "deadline",
+            "before": null,
+            "after": 132808832
+          },
+          {
+            "field": "notes",
+            "before": "line1",
+            "after": "line1\nline2"
+          },
+          {
+            "field": "startDate",
+            "before": null,
+            "after": 132805248
+          },
+          {
+            "field": "title",
+            "before": "SF Old",
+            "after": "SF New"
+          },
+          {
+            "field": "userModificationDate",
+            "before": "date:2026-05-28",
+            "after": "date:2026-07-05"
+          }
+        ]
+      }
+    ]
+  }
+}

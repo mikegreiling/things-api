@@ -14,7 +14,9 @@ import { join } from "node:path";
 
 import { diffSnapshots } from "../runner/differ.ts";
 import type { DbSnapshot } from "../runner/types.ts";
+import { SIMFID_CASES } from "./cases.ts";
 import { buildIdentityMap, normalizeDelta } from "./normalize.ts";
+import { projectCase } from "./order.ts";
 
 function main(): void {
   const guestRun = process.argv[2];
@@ -51,6 +53,10 @@ function main(): void {
     const after = JSON.parse(readFileSync(afterPath, "utf8")) as DbSnapshot;
     const delta = diffSnapshots(before, after);
     const norm = normalizeDelta(delta, buildIdentityMap(before, after));
+    // An ORDER case's container projections are computed from the app's own
+    // before/after snapshots here, exactly as the sim side computes its own.
+    const spec = SIMFID_CASES.find((c) => c.id === id)?.order;
+    if (spec !== undefined) norm.order = projectCase(spec, before, after);
     writeFileSync(join(outDir, `${id}.json`), JSON.stringify(norm, null, 2));
     written++;
   }

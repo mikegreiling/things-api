@@ -1,0 +1,28 @@
+{
+  "anchor": "simulator-anchored",
+  "source": "simulator output + suite-evidence derivation",
+  "evidence": "a-suite",
+  "delta": {
+    "inserted": [
+      {
+        "placeholder": "area:SF Deep Work Area#0",
+        "table": "TMArea",
+        "fields": {
+          "title": "SF Deep Work Area",
+          "visible": 1,
+          "index": "rank:0"
+        }
+      },
+      {
+        "placeholder": "area:SF Deep Work Area#0|tag:sf-deep#0",
+        "table": "TMAreaTag",
+        "fields": {
+          "areas": "area:SF Deep Work Area#0",
+          "tags": "tag:sf-deep#0"
+        }
+      }
+    ],
+    "deleted": [],
+    "changed": []
+  }
+}

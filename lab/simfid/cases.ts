@@ -9,6 +9,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 
+import type { ReorderRequest, TodoMoveRequest } from "../../src/write/move.ts";
 import type { OperationKind } from "../../src/write/operations.ts";
 import type { WriteOptions } from "../../src/write/pipeline.ts";
 import {
@@ -24,17 +25,59 @@ import {
 /** GUI-drive acknowledgement — the recurrence ops are ui-vector (tier 3). */
 const GUI: WriteOptions = { dangerouslyDriveGui: true };
 
-export type CaseFamily = "crud" | "recurrence" | "subtree";
+export type CaseFamily = "crud" | "recurrence" | "subtree" | "order";
+
+/**
+ * Which entry point a case replays through. `mutation` (the default) is one
+ * op through `runMutation`; `move` and `reorder` are the orchestrators the CLI's
+ * `todo move` and `reorder` verbs call (`runTodoMove` / `runUniversalReorder`),
+ * so the sim side takes the SAME planner the guest CLI does — membership leg,
+ * placement leg, fallback choice — and only the vector underneath differs.
+ */
+export type CaseEntry = "mutation" | "move" | "reorder";
+
+/**
+ * One container whose FINAL ORDER a case compares, as an ordered list of fixture
+ * titles (the fixture identity both sides share). `index` sorts on the row's
+ * `index`; `today` sorts with the Today view's comparator (startBucket ASC,
+ * todayIndexReferenceDate DESC, todayIndex ASC). Rows whose keys tie are reported
+ * as one `A = B` group, so a tie on one side against a strict order on the other
+ * is a difference, never silently resolved by title.
+ */
+export interface OrderSpec {
+  label: string;
+  axis: "index" | "today";
+  titles: string[];
+}
+
+export interface SimfidSeed {
+  params?: Record<string, unknown>;
+  opts?: WriteOptions;
+  /** For `entry: "move"` — the request `things todo move` builds. */
+  move?: TodoMoveRequest;
+  /** For `entry: "reorder"` — the request `things reorder` builds. */
+  reorder?: ReorderRequest;
+}
 
 export interface SimfidCase {
   id: string;
   op: OperationKind;
   family: CaseFamily;
   title: string;
-  /** Seed the pre-state; return the op params (+ optional write options). */
-  seed(db: DatabaseSync): { params: Record<string, unknown>; opts?: WriteOptions };
+  /** Seed the pre-state; return the op params (+ optional write options) or a move/reorder request. */
+  seed(db: DatabaseSync): SimfidSeed;
   /** Evidence reference for the app-side ground truth (results-table provenance). */
   evidence: string;
+  /** Replay entry point (default `mutation`). */
+  entry?: CaseEntry;
+  /**
+   * ORDER MODE. When set, the order columns (`index`, `todayIndex`,
+   * `todayIndexReferenceDate`) leave the field-by-field delta and these
+   * containers' final orders are compared instead; the start order is checked
+   * first, so a fixture that does not reproduce the app's pre-state is a harness
+   * error, not a divergence.
+   */
+  order?: OrderSpec[];
 }
 
 export const SIMFID_CASES: SimfidCase[] = [
@@ -589,6 +632,209 @@ export const SIMFID_CASES: SimfidCase[] = [
       seedTodo(db, { title: "SF Under Heading", heading: head });
       seedTodo(db, { title: "SF Direct Child", project: instProj });
       return { params: { uuid: instProj, children: "auto-complete" } };
+    },
+  },
+
+  // ------------------------------------------------------------------ order
+  // SFORD1 (docs/lab/sford1-order-and-view-parity.md). Each pre-state is the
+  // golden-v6 / Things 3.25 clone capture's OWN before-snapshot, transcribed value
+  // for value (index / todayIndex / todayIndexReferenceDate), so the start orders
+  // agree by construction and the run checks that they do. Every container holds
+  // DISTINCT ranks — the seed default of index 0 everywhere would tie them and hide
+  // an ordering bug. The guest drives the same request through the shipped CLI
+  // (`things todo move …` / `things reorder …`); on 3.25 the app side runs the SIT7
+  // fallbacks while the simulator stands in for the native surface, so the ROUTES
+  // differ by design and only the final order + side effects must agree.
+  {
+    id: "move-order-project",
+    op: "todo.move",
+    family: "order",
+    entry: "move",
+    title:
+      "todo move — the LAST child of one project into another with two children (top-of-bucket placement)",
+    evidence: "SFORD1 clone capture; ORD-15/16 (PROJROOT)",
+    order: [
+      { label: "project", axis: "index", titles: ["SF MP Kid A", "SF MP Kid B", "SF MP Movee"] },
+    ],
+    seed(db) {
+      const proj = seedProject(db, { title: "SF MP Proj", index: -2000 });
+      seedTodo(db, { title: "SF MP Kid A", project: proj, index: 0 });
+      seedTodo(db, { title: "SF MP Kid B", project: proj, index: 1000 });
+      const src = seedProject(db, { title: "SF MP Src", index: -3000 });
+      seedTodo(db, { title: "SF MP Src 1", project: src, index: 0 });
+      seedTodo(db, { title: "SF MP Src 2", project: src, index: 1000 });
+      const m = seedTodo(db, { title: "SF MP Movee", project: src, index: 2000 });
+      return { move: { uuids: [m], destination: { kind: "project", ref: { uuid: proj } } } };
+    },
+  },
+  {
+    id: "move-order-area",
+    op: "todo.move",
+    family: "order",
+    entry: "move",
+    title:
+      "todo move — inbox to-do into an area with three members (membership only: the CLI plans no placement, the app's re-entry law decides)",
+    evidence: "SFORD1 clone capture; ORD-16 / SIT7 AREABACK (area re-entry front-inserts)",
+    order: [
+      {
+        label: "area",
+        axis: "index",
+        titles: ["SF MA Kid A", "SF MA Kid B", "SF MA Kid C", "SF MA Movee"],
+      },
+    ],
+    seed(db) {
+      const area = seedArea(db, "SF MA Area");
+      seedTodo(db, { title: "SF MA Kid A", area, index: 0 });
+      seedTodo(db, { title: "SF MA Kid B", area, index: -1000 });
+      seedTodo(db, { title: "SF MA Kid C", area, index: -2000 });
+      // −1510 sits BETWEEN Kid C and Kid B, so "index unchanged" and "front of the
+      // area" land different orders — the case discriminates the re-entry law.
+      const m = seedTodo(db, { title: "SF MA Movee", start: "inbox", index: -1510 });
+      return { move: { uuids: [m], destination: { kind: "area", ref: { uuid: area } } } };
+    },
+  },
+  {
+    id: "move-order-heading",
+    op: "todo.move",
+    family: "order",
+    entry: "move",
+    title: "todo move — loose anytime to-do under a heading with two children",
+    evidence: "SFORD1 clone capture; ORD-15 (re-head back-inserts)",
+    order: [
+      { label: "heading", axis: "index", titles: ["SF MH Kid A", "SF MH Kid B", "SF MH Movee"] },
+    ],
+    seed(db) {
+      const proj = seedProject(db, { title: "SF MH Proj", index: -3000 });
+      const head = seedHeading(db, { title: "SF MH Head", project: proj, index: 0 });
+      seedTodo(db, { title: "SF MH Kid A", heading: head, index: 0 });
+      seedTodo(db, { title: "SF MH Kid B", heading: head, index: 1000 });
+      const m = seedTodo(db, { title: "SF MH Movee", index: -3871 });
+      return {
+        move: {
+          uuids: [m],
+          destination: { kind: "heading", sel: "SF MH Head", project: { uuid: proj } },
+        },
+      };
+    },
+  },
+  {
+    id: "move-order-inbox",
+    op: "todo.move",
+    family: "order",
+    entry: "move",
+    title: "todo move — project child back to the Inbox (two inbox items present)",
+    evidence: "SFORD1 clone capture; ORD-16 (INBOXBACK)",
+    order: [
+      { label: "inbox", axis: "index", titles: ["SF MI Kid A", "SF MI Kid B", "SF MI Movee"] },
+    ],
+    seed(db) {
+      seedTodo(db, { title: "SF MI Kid A", start: "inbox", index: -1510 });
+      seedTodo(db, { title: "SF MI Kid B", start: "inbox", index: -2510 });
+      const proj = seedProject(db, { title: "SF MI Proj", index: -4000 });
+      const m = seedTodo(db, { title: "SF MI Movee", project: proj, index: 0 });
+      return { move: { uuids: [m], destination: { kind: "inbox" } } };
+    },
+  },
+  {
+    id: "move-order-today-project",
+    op: "todo.move",
+    family: "order",
+    entry: "move",
+    title:
+      "todo move — a Today to-do into a project (membership only: the Today slot is kept, the project slot is the app's)",
+    evidence: "SFORD1 clone capture; MOVPLC step 3; ORD-15 (project root back-inserts)",
+    order: [
+      { label: "project", axis: "index", titles: ["SF MT Kid A", "SF MT Kid B", "SF MT Movee"] },
+    ],
+    seed(db) {
+      const proj = seedProject(db, { title: "SF MT Proj", index: -5000 });
+      seedTodo(db, { title: "SF MT Kid A", project: proj, index: 0 });
+      seedTodo(db, { title: "SF MT Kid B", project: proj, index: 1000 });
+      const m = seedTodo(db, {
+        title: "SF MT Movee",
+        startDate: "2026-07-05",
+        index: -3871,
+        todayIndex: -1000,
+        todayIndexReferenceDate: "2026-07-05",
+      });
+      return { move: { uuids: [m], destination: { kind: "project", ref: { uuid: proj } } } };
+    },
+  },
+  {
+    id: "reorder-today",
+    op: "reorder",
+    family: "order",
+    entry: "reorder",
+    title: "reorder --in today — three Today to-dos C B A → B C A",
+    evidence: "SFORD1 clone capture; ORD-4/ORD-22 (today bounce on ≥3.23)",
+    order: [{ label: "today", axis: "today", titles: ["SF RT A", "SF RT B", "SF RT C"] }],
+    seed(db) {
+      const today = { startDate: "2026-07-05", todayIndexReferenceDate: "2026-07-05" };
+      const a = seedTodo(db, { title: "SF RT A", ...today, index: -3871, todayIndex: -2000 });
+      const b = seedTodo(db, { title: "SF RT B", ...today, index: -4871, todayIndex: -3000 });
+      const c = seedTodo(db, { title: "SF RT C", ...today, index: -5871, todayIndex: -4000 });
+      return { reorder: { uuids: [b, c, a], in: "today" } };
+    },
+  },
+  {
+    id: "reorder-inbox",
+    op: "reorder",
+    family: "order",
+    entry: "reorder",
+    title: "reorder --in inbox — three Inbox to-dos C B A → B C A",
+    evidence: "SFORD1 clone capture; ORD-16 (INBOXBACK)",
+    order: [{ label: "inbox", axis: "index", titles: ["SF RI A", "SF RI B", "SF RI C"] }],
+    seed(db) {
+      const a = seedTodo(db, { title: "SF RI A", start: "inbox", index: -4510 });
+      const b = seedTodo(db, { title: "SF RI B", start: "inbox", index: -5510 });
+      const c = seedTodo(db, { title: "SF RI C", start: "inbox", index: -6510 });
+      return { reorder: { uuids: [b, c, a], in: "inbox" } };
+    },
+  },
+  {
+    id: "reorder-someday",
+    op: "reorder",
+    family: "order",
+    entry: "reorder",
+    title: "reorder --in someday — three loose Someday to-dos C B A → B C A",
+    evidence: "SFORD1 clone capture; ORD-16 (SOMEBACK)",
+    order: [{ label: "someday", axis: "index", titles: ["SF RS A", "SF RS B", "SF RS C"] }],
+    seed(db) {
+      const a = seedTodo(db, { title: "SF RS A", start: "someday", index: -1000 });
+      const b = seedTodo(db, { title: "SF RS B", start: "someday", index: -2000 });
+      const c = seedTodo(db, { title: "SF RS C", start: "someday", index: -3000 });
+      return { reorder: { uuids: [b, c, a], in: "someday" } };
+    },
+  },
+  {
+    id: "reorder-anytime",
+    op: "reorder",
+    family: "order",
+    entry: "reorder",
+    title: "reorder --in anytime — three loose Anytime to-dos C B A → B C A",
+    evidence: "SFORD1 clone capture; ORD-4 (ANYBNC)",
+    order: [{ label: "anytime", axis: "index", titles: ["SF RA A", "SF RA B", "SF RA C"] }],
+    seed(db) {
+      const a = seedTodo(db, { title: "SF RA A", index: -6871 });
+      const b = seedTodo(db, { title: "SF RA B", index: -7871 });
+      const c = seedTodo(db, { title: "SF RA C", index: -8871 });
+      return { reorder: { uuids: [b, c, a], in: "anytime" } };
+    },
+  },
+  {
+    id: "reorder-project",
+    op: "reorder",
+    family: "order",
+    entry: "reorder",
+    title: "reorder — three project children A B C → B C A",
+    evidence: "SFORD1 clone capture; ORD-16 (PROJROOT)",
+    order: [{ label: "project", axis: "index", titles: ["SF RP A", "SF RP B", "SF RP C"] }],
+    seed(db) {
+      const proj = seedProject(db, { title: "SF RP Proj", index: -6000 });
+      const a = seedTodo(db, { title: "SF RP A", project: proj, index: 0 });
+      const b = seedTodo(db, { title: "SF RP B", project: proj, index: 1000 });
+      const c = seedTodo(db, { title: "SF RP C", project: proj, index: 2000 });
+      return { reorder: { uuids: [b, c, a] } };
     },
   },
 ];

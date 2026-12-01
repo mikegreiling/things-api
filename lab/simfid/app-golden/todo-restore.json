@@ -1,0 +1,37 @@
+{
+  "anchor": "simulator-anchored",
+  "source": "simulator output + suite-evidence derivation",
+  "evidence": "e-suite E15",
+  "delta": {
+    "inserted": [],
+    "deleted": [],
+    "changed": [
+      {
+        "placeholder": "todo:SF Restore#0",
+        "table": "TMTask",
+        "fields": [
+          {
+            "field": "start",
+            "before": 1,
+            "after": 0
+          },
+          {
+            "field": "startDate",
+            "before": 132804736,
+            "after": null
+          },
+          {
+            "field": "trashed",
+            "before": 1,
+            "after": 0
+          },
+          {
+            "field": "userModificationDate",
+            "before": "date:2026-05-28",
+            "after": "date:2026-07-05"
+          }
+        ]
+      }
+    ]
+  }
+}

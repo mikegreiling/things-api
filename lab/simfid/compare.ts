@@ -3,6 +3,15 @@
 // is checked against the declared tolerances (tolerances.ts); a difference no
 // tolerance absorbs is a divergence the suite REPORTS — a simulator bug OR
 // newly-discovered app behavior. SIMFID never edits the appliers.
+//
+// ORDER MODE (SFORD1, an order case — cases.ts `order`): the caller has already
+// stripped the order columns from both deltas (order.ts); this compares each
+// declared container's projected title order instead — the START order first (a
+// mismatch there is a FIXTURE error: the sim pre-state does not reproduce the
+// app's), then the FINAL order. A row changed on one side only is compared field
+// by field (the missing side reads "—") rather than as a bare presence
+// difference, so a route-specific side effect on an unnamed sibling reaches the
+// tolerance check by name instead of hiding inside "row changed by APP only".
 
 import { matchTolerance } from "./tolerances.ts";
 import type {
@@ -16,6 +25,13 @@ import type {
 
 /** Membership key for a (table, placeholder) pair. Tab-separated — never split back. */
 const rowKey = (table: string, placeholder: string): string => `${table}\t${placeholder}`;
+
+export interface CompareOptions {
+  /** The case is an order case (its order columns were stripped; projections are judged). */
+  orderMode?: boolean;
+  /** Order cases: the fixture titles the case's containers order (tolerance scoping). */
+  orderTitles?: ReadonlySet<string>;
+}
 
 /** Merge sim+app normalized field views for a row (app wins; sim fills gaps). */
 function mergeFields(
@@ -36,9 +52,19 @@ function pushFieldDiff(
   sim: CellValue | "—",
   app: CellValue | "—",
   rowFields: Record<string, CellValue>,
+  opts: CompareOptions,
 ): void {
   if (sim === app) return;
-  const tol = matchTolerance({ table, placeholder, field, sim, app, rowFields });
+  const tol = matchTolerance({
+    table,
+    placeholder,
+    field,
+    sim,
+    app,
+    rowFields,
+    orderMode: opts.orderMode === true,
+    ...(opts.orderTitles !== undefined && { orderTitles: opts.orderTitles }),
+  });
   diffs.push({
     class: cls,
     table,
@@ -51,7 +77,12 @@ function pushFieldDiff(
   });
 }
 
-function compareInserted(sim: NormalizedDelta, app: NormalizedDelta, diffs: Difference[]): void {
+function compareInserted(
+  sim: NormalizedDelta,
+  app: NormalizedDelta,
+  diffs: Difference[],
+  opts: CompareOptions,
+): void {
   const simMap = new Map(sim.inserted.map((r) => [rowKey(r.table, r.placeholder), r]));
   const appMap = new Map(app.inserted.map((r) => [rowKey(r.table, r.placeholder), r]));
   const keys = new Set([...simMap.keys(), ...appMap.keys()]);
@@ -86,12 +117,18 @@ function compareInserted(sim: NormalizedDelta, app: NormalizedDelta, diffs: Diff
         s.fields[field] ?? null,
         a.fields[field] ?? null,
         merged,
+        opts,
       );
     }
   }
 }
 
-function compareChanged(sim: NormalizedDelta, app: NormalizedDelta, diffs: Difference[]): void {
+function compareChanged(
+  sim: NormalizedDelta,
+  app: NormalizedDelta,
+  diffs: Difference[],
+  opts: CompareOptions,
+): void {
   const simMap = new Map(sim.changed.map((r) => [rowKey(r.table, r.placeholder), r]));
   const appMap = new Map(app.changed.map((r) => [rowKey(r.table, r.placeholder), r]));
   const keys = new Set([...simMap.keys(), ...appMap.keys()]);
@@ -99,7 +136,7 @@ function compareChanged(sim: NormalizedDelta, app: NormalizedDelta, diffs: Diffe
     const s = simMap.get(key);
     const a = appMap.get(key);
     const row = (s ?? a) as NormalizedChange;
-    if (s === undefined || a === undefined) {
+    if ((s === undefined || a === undefined) && opts.orderMode !== true) {
       diffs.push({
         class: s === undefined ? "row-missing" : "row-extra",
         table: row.table,
@@ -113,8 +150,8 @@ function compareChanged(sim: NormalizedDelta, app: NormalizedDelta, diffs: Diffe
       });
       continue;
     }
-    const simAfter = new Map(s.fields.map((f) => [f.field, f.after]));
-    const appAfter = new Map(a.fields.map((f) => [f.field, f.after]));
+    const simAfter = new Map((s?.fields ?? []).map((f) => [f.field, f.after]));
+    const appAfter = new Map((a?.fields ?? []).map((f) => [f.field, f.after]));
     const merged = mergeFields(Object.fromEntries(simAfter), Object.fromEntries(appAfter));
     const fields = new Set([...simAfter.keys(), ...appAfter.keys()]);
     for (const field of [...fields].toSorted()) {
@@ -129,6 +166,7 @@ function compareChanged(sim: NormalizedDelta, app: NormalizedDelta, diffs: Diffe
         simAfter.has(field) ? (simAfter.get(field) ?? null) : "—",
         appAfter.has(field) ? (appAfter.get(field) ?? null) : "—",
         merged,
+        opts,
       );
     }
   }
@@ -157,11 +195,73 @@ function compareDeleted(sim: NormalizedDelta, app: NormalizedDelta, diffs: Diffe
   }
 }
 
-export function compareDeltas(sim: NormalizedDelta, app: NormalizedDelta): OpVerdict {
+const list = (xs: string[]): string => `[${xs.join(", ")}]`;
+
+/** Order mode: the start orders must agree (fixture check), then the final orders (the fidelity fact). */
+function compareOrder(sim: NormalizedDelta, app: NormalizedDelta, diffs: Difference[]): void {
+  const simOrder = sim.order ?? {};
+  const appOrder = app.order;
+  if (appOrder === undefined) {
+    diffs.push({
+      class: "order",
+      table: "TMTask",
+      placeholder: "*",
+      sim: "projected",
+      app: "—",
+      detail: "app capture carries no order projection (re-ingest the clone run)",
+    });
+    return;
+  }
+  for (const label of [
+    ...new Set([...Object.keys(simOrder), ...Object.keys(appOrder)]),
+  ].toSorted()) {
+    const s = simOrder[label];
+    const a = appOrder[label];
+    if (s === undefined || a === undefined) {
+      diffs.push({
+        class: "order",
+        table: "TMTask",
+        placeholder: label,
+        sim: s === undefined ? "—" : "projected",
+        app: a === undefined ? "—" : "projected",
+        detail: `order[${label}]: projected on one side only`,
+      });
+      continue;
+    }
+    if (list(s.before) !== list(a.before)) {
+      diffs.push({
+        class: "order-pre",
+        table: "TMTask",
+        placeholder: label,
+        sim: list(s.before),
+        app: list(a.before),
+        detail: `FIXTURE order[${label}] start: sim=${list(s.before)} app=${list(a.before)} — the sim pre-state does not reproduce the app's (harness, not a divergence)`,
+      });
+    }
+    if (list(s.after) !== list(a.after)) {
+      diffs.push({
+        class: "order",
+        table: "TMTask",
+        placeholder: label,
+        sim: list(s.after),
+        app: list(a.after),
+        detail: `order[${label}]: sim=${list(s.after)} app=${list(a.after)}`,
+      });
+    }
+  }
+}
+
+export function compareDeltas(
+  sim: NormalizedDelta,
+  app: NormalizedDelta,
+  options: CompareOptions = {},
+): OpVerdict {
+  const orderMode = options.orderMode === true;
   const differences: Difference[] = [];
-  compareInserted(sim, app, differences);
-  compareChanged(sim, app, differences);
+  compareInserted(sim, app, differences, options);
+  compareChanged(sim, app, differences, options);
   compareDeleted(sim, app, differences);
+  if (orderMode) compareOrder(sim, app, differences);
 
   const untolerated = differences.filter((d) => d.tolerated === undefined);
   const tolerances = [

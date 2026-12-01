@@ -493,6 +493,89 @@ describe("simulator write vector — covered operations", () => {
     expect(r["area"]).toBeNull();
   });
 
+  // SFORD1 (docs/lab/sford1-order-and-view-parity.md) — the app's index re-entry
+  // geometry, captured on golden-v6 / Things 3.25 (clone run
+  // simfid-clone-20261130-172909): a container BACK-inserts past its max, a
+  // loose-like bucket FRONT-inserts below its min, in steps of 1000. Before this the
+  // simulator left `index` as it was on every move and every when= leg.
+  describe("index re-entry placement (SFORD1)", () => {
+    const idx = (u: string): number => row(u)["index"] as number;
+
+    it("into a project: BACK of the project root (move-order-today-project: 1000 → 2000)", async () => {
+      const proj = seedProject(fixture.db, { title: "P" });
+      seedTodo(fixture.db, { title: "a", project: proj, index: 0 });
+      seedTodo(fixture.db, { title: "b", project: proj, index: 1000 });
+      const m = seedTodo(fixture.db, { title: "m", startDate: TODAY, index: -3871 });
+      expect(
+        (await runMutation(deps(vector), "todo.move", { uuid: m, project: { uuid: proj } })).kind,
+      ).toBe("ok");
+      expect(idx(m)).toBe(2000);
+      // The Today slot is untouched by a membership move (MOVPLC step 3).
+      expect(row(m)["startDate"]).toBe(encodePackedDate(TODAY));
+    });
+
+    it("under a heading: BACK of the heading (move-order-heading: 1000 → 2000)", async () => {
+      const proj = seedProject(fixture.db, { title: "P" });
+      const head = seedHeading(fixture.db, { title: "H", project: proj });
+      seedTodo(fixture.db, { title: "a", heading: head, index: 0 });
+      seedTodo(fixture.db, { title: "b", heading: head, index: 1000 });
+      const m = seedTodo(fixture.db, { title: "m", index: -3871 });
+      await runMutation(deps(vector), "todo.move", {
+        uuid: m,
+        project: { uuid: proj },
+        heading: "H",
+      });
+      expect(idx(m)).toBe(2000);
+    });
+
+    it("into an area: FRONT of its direct members (move-order-area: −2000 → −3000)", async () => {
+      const area = seedArea(fixture.db, "A");
+      seedTodo(fixture.db, { title: "a", area, index: 0 });
+      seedTodo(fixture.db, { title: "c", area, index: -2000 });
+      const m = seedTodo(fixture.db, { title: "m", start: "inbox", index: -1510 });
+      await runMutation(deps(vector), "todo.move", { uuid: m, area: { uuid: area } });
+      expect(idx(m)).toBe(-3000);
+      expect(row(m)["start"]).toBe(1);
+    });
+
+    it("to the Inbox: FRONT of the Inbox (move-order-inbox: −2510 → −3510)", async () => {
+      seedTodo(fixture.db, { title: "i1", start: "inbox", index: -1510 });
+      seedTodo(fixture.db, { title: "i2", start: "inbox", index: -2510 });
+      const proj = seedProject(fixture.db, { title: "P" });
+      const m = seedTodo(fixture.db, { title: "m", project: proj, index: 0 });
+      await runMutation(deps(vector), "todo.move", { uuid: m, inbox: true });
+      expect(idx(m)).toBe(-3510);
+    });
+
+    it("a move into the bucket the row already occupies is index-inert; an empty bucket keeps the index", async () => {
+      const proj = seedProject(fixture.db, { title: "P" });
+      const empty = seedProject(fixture.db, { title: "E" });
+      seedTodo(fixture.db, { title: "a", project: proj, index: 5000 });
+      const m = seedTodo(fixture.db, { title: "m", project: proj, index: -40 });
+      await runMutation(deps(vector), "todo.move", { uuid: m, project: { uuid: proj } });
+      expect(idx(m)).toBe(-40);
+      await runMutation(deps(vector), "todo.move", { uuid: m, project: { uuid: empty } });
+      expect(idx(m)).toBe(-40);
+    });
+
+    it("when= legs: a loose row FRONT-inserts into its new stage; a project child back-inserts into Anytime and keeps its index into Someday", async () => {
+      seedTodo(fixture.db, { title: "s1", start: "someday", index: -100 });
+      const loose = seedTodo(fixture.db, { title: "l", index: 50 });
+      await runMutation(deps(vector), "todo.update", { uuid: loose, when: "someday" });
+      expect(idx(loose)).toBe(-1100);
+      const proj = seedProject(fixture.db, { title: "P" });
+      seedTodo(fixture.db, { title: "c1", project: proj, index: 700 });
+      const child = seedTodo(fixture.db, { title: "c", project: proj, index: -872 });
+      await runMutation(deps(vector), "todo.update", { uuid: child, when: "someday" });
+      expect(idx(child)).toBe(-872); // SIT7 arm 3b: unchanged on the someday leg
+      await runMutation(deps(vector), "todo.update", { uuid: child, when: "anytime" });
+      expect(idx(child)).toBe(1700); // back of the project's anytime bucket
+      // A when= that does not change the stage does not re-insert.
+      await runMutation(deps(vector), "todo.update", { uuid: child, when: "anytime" });
+      expect(idx(child)).toBe(1700);
+    });
+  });
+
   it("todo.update: explicit reminder clear (reminder null) with when today", async () => {
     const uuid = seedTodo(fixture.db, {
       title: "T",
