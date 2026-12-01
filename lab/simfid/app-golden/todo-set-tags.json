@@ -1,0 +1,44 @@
+{
+  "anchor": "simulator-anchored",
+  "source": "simulator output + suite-evidence derivation",
+  "evidence": "e-suite",
+  "delta": {
+    "inserted": [
+      {
+        "placeholder": "todo:SF Tagged#0|tag:sf-new1#0",
+        "table": "TMTaskTag",
+        "fields": {
+          "tasks": "todo:SF Tagged#0",
+          "tags": "tag:sf-new1#0"
+        }
+      },
+      {
+        "placeholder": "todo:SF Tagged#0|tag:sf-new2#0",
+        "table": "TMTaskTag",
+        "fields": {
+          "tasks": "todo:SF Tagged#0",
+          "tags": "tag:sf-new2#0"
+        }
+      }
+    ],
+    "deleted": [
+      {
+        "placeholder": "todo:SF Tagged#0|tag:sf-old#0",
+        "table": "TMTaskTag"
+      }
+    ],
+    "changed": [
+      {
+        "placeholder": "todo:SF Tagged#0",
+        "table": "TMTask",
+        "fields": [
+          {
+            "field": "userModificationDate",
+            "before": "date:2026-05-28",
+            "after": "date:2026-07-05"
+          }
+        ]
+      }
+    ]
+  }
+}

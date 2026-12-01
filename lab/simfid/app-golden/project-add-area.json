@@ -1,0 +1,44 @@
+{
+  "anchor": "simulator-anchored",
+  "source": "simulator output + suite-evidence derivation",
+  "evidence": "a-suite",
+  "delta": {
+    "inserted": [
+      {
+        "placeholder": "project:SF Q3 Launch#0",
+        "table": "TMTask",
+        "fields": {
+          "type": 1,
+          "status": 0,
+          "stopDate": null,
+          "trashed": 0,
+          "title": "SF Q3 Launch",
+          "notes": "",
+          "start": 1,
+          "startDate": null,
+          "startBucket": 0,
+          "reminderTime": null,
+          "deadline": null,
+          "index": "rank:0",
+          "todayIndex": "rank:0",
+          "todayIndexReferenceDate": null,
+          "area": "area:SF Work#0",
+          "project": null,
+          "heading": null,
+          "checklistItemsCount": 0,
+          "openChecklistItemsCount": 0,
+          "rt1_repeatingTemplate": null,
+          "rt1_recurrenceRule": null,
+          "rt1_instanceCreationCount": null,
+          "rt1_instanceCreationStartDate": null,
+          "rt1_nextInstanceStartDate": null,
+          "rt1_afterCompletionReferenceDate": null,
+          "creationDate": "date:2026-07-05",
+          "userModificationDate": "date:2026-07-05"
+        }
+      }
+    ],
+    "deleted": [],
+    "changed": []
+  }
+}

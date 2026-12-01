@@ -1,0 +1,21 @@
+{
+  "anchor": "simulator-anchored",
+  "source": "simulator output + suite-evidence derivation",
+  "evidence": "e-suite",
+  "delta": {
+    "inserted": [
+      {
+        "placeholder": "tag:SF Kitchen Tag#0",
+        "table": "TMTag",
+        "fields": {
+          "title": "SF Kitchen Tag",
+          "parent": "tag:SF Parent Tag#0",
+          "shortcut": null,
+          "index": "rank:0"
+        }
+      }
+    ],
+    "deleted": [],
+    "changed": []
+  }
+}

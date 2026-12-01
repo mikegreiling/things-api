@@ -28,6 +28,7 @@ import time
 TASK_COLUMNS = [
     "type", "status", "stopDate", "trashed", "title", "notes", "start",
     "startDate", "startBucket", "reminderTime", "deadline", "index", "todayIndex",
+    "todayIndexReferenceDate",
     "area", "project", "heading", "checklistItemsCount", "openChecklistItemsCount",
     "rt1_repeatingTemplate", "rt1_recurrenceRule", "rt1_instanceCreationCount",
     "rt1_instanceCreationStartDate", "rt1_nextInstanceStartDate",

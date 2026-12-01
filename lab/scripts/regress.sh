@@ -60,4 +60,16 @@ for arm in direct routed; do
   bash lab/scripts/e2e-write-smoke.sh --arm "$arm"
 done
 
-echo "[regress] ALL GREEN — automation surface unchanged, both arms (direct + routed)"
+# SIMFID + VIEW PARITY (SFORD1 / VIEWPAR1, docs/lab/sford1-order-and-view-parity.md).
+# One fresh golden clone: every headless SIMFID case — the CRUD flips and the
+# order cases (`todo move` into a project / area / heading / the Inbox, `reorder`
+# in Today / Inbox / Someday / Anytime / a project) — driven through the guest CLI
+# and compared, final ORDER included, with the simulator; then, in the same guest,
+# each built-in list's own AppleScript order against the matching read verb's
+# --json. `--gate` fails on a DIVERGENT, a replay error, or a view mismatch no
+# commented expectation names. This is what keeps the bench's simulator and the
+# read views from drifting away from the app the rest of this gate certifies.
+echo "[regress] === SIMFID clone drive + view parity ==="
+bash lab/scripts/simfid.sh -- --gate
+
+echo "[regress] ALL GREEN — automation surface unchanged, both arms (direct + routed), simulator + read views in parity"

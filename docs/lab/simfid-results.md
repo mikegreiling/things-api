@@ -1,5 +1,7 @@
 # SIMFID — simulator-fidelity replay suite
 
+> **Current standing (SFORD1, 2026-11-30, golden-v6 / Things 3.25 build 32500008): 45 cases — 35 MATCH · 10 TOLERATED · 0 DIVERGENT · 0 replay-error; 16 app-verified, 29 simulator-anchored.** SIMFID now compares FINAL ORDER for ten order cases (`todo move` into a project / an area / a heading / the Inbox, and `reorder` in Today / the Inbox / Someday / Anytime / a project), each against a real clone capture; it runs on every `lab:regress` (`bash lab/scripts/simfid.sh -- --gate`, after the e2e arms), and `--gate` now also fails on a replay error. Every golden is checked in under [`lab/simfid/app-golden/`](../../lab/simfid/app-golden/README.md) and says what it is — `app-captured` or `simulator-anchored` (NOT app-verified) — and the output prints that on every row. The same leg runs the read-view parity probe (VIEWPAR1). Full write-up, divergences and dispositions: [sford1-order-and-view-parity.md](sford1-order-and-view-parity.md). The sections below are the suite's history; where they call the self-comparing rows "regression anchors" or "suite-evidence", read §[What the 29 self-comparing rows are](#what-the-29-self-comparing-rows-are-sford1).
+
 **Certified against:** the **v30 modelling chain** (Things **3.25** / `Meta.databaseVersion` **30**), host side run `simfid-20261124-172253` and clone drive `simfid-clone-20261124-114849` / comparator `simfid-20261124-175003` (2026-11-24, [GV6](gv6-325-campaign.md) §4). Pinned clock 2026-07-05 (the RSIM clock). Re-run each golden rebuild ([drift-runbook](drift-runbook.md) step 5); this is a living re-certification suite, not a frozen snapshot.
 
 > **Honesty about which side is which.** The SIM side is unambiguously v30: the fixture stamps `Meta.databaseVersion = 30`, `SIMULATED_DATABASE_VERSION` is 30, and the 29→30 migration was measured in-lab as **no DDL and no data change apart from the stamp itself** (GV6 §2), following a 27→29 migration that was DDL-only (GV5 §2) — which is what makes this cycle, like the last, a VERIFICATION pass rather than a re-model, since the appliers model DATA semantics and neither release moved any. The APP side remains a MIX, now generation-dated per row: the six headless CRUD rows are a fresh **golden-v6 / 3.25** clone capture (2026-11-24), while the whole recurrence/subtree family is still `rsim-evidence` from **≤3.22.12** (tier-3 ui-vector — out of the headless manifest until an AX-capable driver exists).
@@ -27,10 +29,16 @@ The strongest app-side truth is a fresh clone drive. **The clone leg RAN on 2026
 
 > **Clone-leg scope note (why the two new preserve laws stay evidence-derived even once disk frees up).** [`clone-manifest.json`](../../lab/simfid/clone-manifest.json) is the *headless-drivable* subset — pure single-row CRUD flips and inserts. The whole recurrence/subtree family, including the two source-preserve laws added here, is **tier-3 ui-vector** (`make-repeating` is driven through the GUI and needs the AXVM1 rung-b Accessibility grant), which the headless guest driver deliberately does not attempt. Their app-side ground truth already comes from a **real app capture** — RSIM-T/RSIM-U were driven through the production CLI in an AX-granted `--vnc` clone ([`lab/scripts/research-parked.sh`](../../lab/scripts/research-parked.sh), rsim-results §RSIM-T/§RSIM-U) — it is simply not re-captured through the headless `simfid.sh` path. A future AX-capable clone driver (or hand-authored `app-golden/*.json` transcribed from the RSIM raw shapes, follow-up 4) is what would upgrade these rows to a fresh SIMFID capture.
 
-- **CRUD ops (`suite-evidence`).** The app behaviour is the modeled behaviour, already certified by the a/e/o/u/r/p/s suites (they drove the real app). These rows are regression anchors, not independent re-captures this run; a clone drive upgrades them.
+- **CRUD ops (`suite-evidence`).** The golden was the simulator's own delta from the same run, on the argument that the a/e/o/u/r/p/s suites had certified the real app does the same. That made these rows a comparison of the simulator with itself: they could never diverge, so they anchored nothing — not even against a simulator edit, since the golden moved with the edit. (Corrected 2026-11-30 by SFORD1: see [the next section](#what-the-29-self-comparing-rows-are-sford1).)
 - **recurrence / subtree ops (`rsim-evidence`).** The golden is the modeled delta PLUS the documented app-only extras RSIM/RSIM-P/RSIM-R/RSIM-S observed but the simulator deliberately does not emit — the junk instance `rt1_nextInstanceStartDate=69760` sentinel and the nondeterministic per-child instance→template back-link. Layering these in is what exercises the tolerances against the real app's observed shape.
 
 A hand-authored golden file (`lab/simfid/app-golden/<id>.json`) or a clone drive's `--app-deltas` dir overrides the derivation entirely.
+
+### What the 29 self-comparing rows are (SFORD1)
+
+Before 2026-11-30 the 29 rows without a clone capture (16 CRUD `suite-evidence`, 13 recurrence/subtree `rsim-evidence`) derived their golden from the CURRENT run's simulator output (`deriveAppGolden`). This document called them "regression anchors". They were not: a golden recomputed from the simulator on every run moves with any simulator edit, so those rows could not catch a regression, and they said nothing about the app beyond what the cited suites once did.
+
+SFORD1 froze each of them, as it stood on `origin/main`'s simulator, into `lab/simfid/app-golden/<id>.json` with `anchor: "simulator-anchored"`. Now they ARE regression anchors — a later simulator edit that changes any of their deltas reads DIVERGENT — and they are labelled for what they are not: every run prints `[sim-anchored]` and "frozen simulator output — a regression anchor, NOT app-verified" for them, and the results table carries an Anchor column. Freezing was checked before it was adopted: five consecutive full runs and filtered runs (which shift the seed builder's uuid counter) reproduced every frozen golden exactly, and SFORD1's own simulator changes moved none of the 29. A row becomes app-verified only by a clone capture (`app-captured`): the six CRUD cases and the ten order cases are. Re-freeze with `node lab/simfid/freeze.ts --simulator-anchored` only on purpose, after reading the DIVERGENT it would erase.
 
 ## Declared tolerances
 
@@ -38,7 +46,8 @@ A hand-authored golden file (`lab/simfid/app-golden/<id>.json`) or a clone drive
 |---|---|---|
 | `rt1-child-backlink` | On a subtree CHILD row, `rt1_repeatingTemplate` present on one side and absent on the other. The app stamps a per-child instance→template link on a NONDETERMINISTIC subset of children (6/7, 5/7, 6/6 across consecutive spawns of one series; headings never linked); the simulator emits plain children. | RSIM-R C2 / RSIM-S S1d |
 | `instance-next-sentinel` | On an INSTANCE row, any `rt1_nextInstanceStartDate` value. The app (≤3.22) leaves a junk `69760` sentinel; only the TEMPLATE's next-date drives generation; the simulator leaves it NULL. **KEPT under v27** — Things 3.23's migration NULLs the column on non-template rows, but every golden this fires against is ≤3.22-captured and nothing has measured what 3.23 writes on a FRESHLY minted instance; retirement condition + reasoning in [§v27 re-certification](#v27-re-certification-2026-08-22--things-323--databaseversion-27). | RSIM |
-| `index-rank` | A residual `index`/`todayIndex` rank difference (the app assigns real list positions, the simulator hardcodes 0). | SIMFID spec |
+| `index-rank` | A residual `index`/`todayIndex`/`todayIndexReferenceDate` rank difference **in a case that does not declare an order** (a single row's rank carries no order fact). **Never fires on an order case**: those strip the order columns and compare each container's final order instead (SFORD1). | SIMFID spec |
+| `reorder-route-umd` | **Order cases only**: an ordered row whose `userModificationDate` the APP bumped while the simulator left it unchanged. On ≥3.23 the CLI runs the SIT7 fallbacks / bounces (every leg a URL field-write or AppleScript move, umd-bumping); under the simulator fence it plans the native re-rank, which is umd-silent (ORD-13). The reverse direction, and any difference in the order itself, stays DIVERGENT. | SFORD1 ([sford1-order-and-view-parity.md](sford1-order-and-view-parity.md) §2.3) |
 | `wallclock-bucket` | A date-bucket VALUE difference on `creationDate`/`userModificationDate`/`stopDate` **when both sides carry a timestamp** (the app backdates a minted instance to occurrence midnight; the simulator stamps write-time). **Presence-vs-absence is NOT tolerated** — one side holding a stop/creation date the other lacks is a structural fidelity fact the suite reports as DIVERGENT (tightened 2026-07-22, see the `todo-reopen` finding). | SIMFID spec |
 
 The top-level instance row's OWN `rt1_repeatingTemplate` link is NOT tolerated (asserted) — only subtree children are, because that is where the nondeterminism was proven.
@@ -120,43 +129,55 @@ The six headless CRUD cases drove cleanly on the real app (all `op exit=0`, real
 
 > **✅ RESOLVED (2026-07-22, this change) — both follow-ups landed.** (1) The reopen case now seeds a real completion `stopDate` (`lab/simfid/cases.ts`, `Date.UTC(2026,6,5,…)` on the pinned RSIM day), so the sim replay delta exhibits the same `stopDate date:2026-07-05 → null` transition the app stamps — the reopen applier's stopDate-clearing (`src/write/vectors/simulator.ts` `todo.reopen` → `setStatus(…, null)`) is now actually exercised. **Applier verification: the reopen applier was already correct** — it clears `stopDate → null`; the fixture simply never gave it a stopDate to clear, so the path was untested. No applier edit was needed. (2) `wallclock-bucket` is tightened to tolerate a bucket difference only when BOTH sides carry a timestamp (`isTimestampPresent(sim) && isTimestampPresent(app)`); a present-vs-`null`/absent stopDate now reads DIVERGENT. Both directions are unit-tested in `test/unit/simfid-normalize.test.ts`. Host-side re-run (`simfid-20260722-201525`): `todo-reopen` MATCH, standing 30 MATCH · 5 TOLERATED · 0 DIVERGENT, nothing else flipped. (A clone re-drive would reconfirm the row against fresh app truth; reopen's `stopDate → null` is deterministic app behaviour, so the sim now reproduces the captured transition by construction.)
 
-| Case | Op | Family | Verdict | App-side provenance |
-|---|---|---|---|---|
-| `todo-add-scheduled` | `todo.add` | crud | MATCH | suite-evidence (a-suite) |
-| `todo-add-area` | `todo.add` | crud | MATCH | suite-evidence (a/e-suite) |
-| `todo-update` | `todo.update` | crud | MATCH | suite-evidence (u/e-suite) |
-| `todo-complete` | `todo.complete` | crud | MATCH | **clone-drive (simfid-clone-20261124-114849, 3.25 / golden-v6)** |
-| `todo-cancel` | `todo.cancel` | crud | MATCH | **clone-drive (simfid-clone-20261124-114849, 3.25 / golden-v6)** |
-| `todo-reopen` | `todo.reopen` | crud | MATCH (fixture + tolerance fix landed — see the RESOLVED note; momentarily TOLERATED under the raw clone leg) | **clone-drive (simfid-clone-20261124-114849, 3.25 / golden-v6)** |
-| `todo-delete` | `todo.delete` | crud | MATCH | **clone-drive (simfid-clone-20261124-114849, 3.25 / golden-v6)** |
-| `todo-restore` | `todo.restore` | crud | MATCH | suite-evidence (e-suite E15) |
-| `todo-move-project` | `todo.move` | crud | MATCH | suite-evidence (o/e-suite) |
-| `todo-move-inbox-promote` | `todo.move` | crud | MATCH | suite-evidence (filing-semantics fix) |
-| `todo-move-inbox` | `todo.move` | crud | MATCH | suite-evidence (e-suite) |
-| `todo-move-heading` | `todo.move` | crud | MATCH | suite-evidence (o-suite) |
-| `todo-set-tags` | `todo.set-tags` | crud | MATCH | suite-evidence (e-suite) |
-| `todo-replace-checklist` | `todo.replace-checklist` | crud | MATCH | suite-evidence (p-suite P18) |
-| `project-add-area` | `project.add` | crud | MATCH | suite-evidence (a-suite) |
-| `project-update` | `project.update` | crud | MATCH | **clone-drive (simfid-clone-20261124-114849, 3.25 / golden-v6)** |
-| `project-complete-cascade` | `project.complete` | crud | MATCH | suite-evidence (p-suite T08) |
-| `area-add` | `area.add` | crud | MATCH | suite-evidence (a-suite) |
-| `area-update-tags` | `area.update` | crud | MATCH | suite-evidence (e-suite) |
-| `tag-add-root` | `tag.add` | crud | MATCH | **clone-drive (simfid-clone-20261124-114849, 3.25 / golden-v6)** |
-| `tag-add-nested` | `tag.add` | crud | MATCH | suite-evidence (e-suite) |
-| `heading-create` | `heading.create` | crud | MATCH | suite-evidence (s-suite S02 / HX) |
-| `todo-make-repeating-fixed` | `todo.make-repeating` | recurrence | **TOLERATED(instance-next-sentinel)** | rsim-evidence (RSIM1) |
-| `todo-make-repeating-deadline-preserve` | `todo.make-repeating` | recurrence | MATCH | rsim-evidence (RSIM-T) |
-| `todo-make-repeating-after-completion` | `todo.make-repeating` | recurrence | MATCH | rsim-evidence (RSIM2) |
-| `todo-complete-after-completion-instance` | `todo.complete` | recurrence | MATCH | rsim-evidence (RSIM4) |
-| `todo-reschedule-repeat` | `todo.reschedule-repeat` | recurrence | MATCH | rsim-evidence (RSIM5) |
-| `project-make-repeating-fixed` | `project.make-repeating` | recurrence | **TOLERATED(instance-next-sentinel)** | rsim-evidence (RSIM6) |
-| `project-reschedule-repeat` | `project.reschedule-repeat` | recurrence | MATCH | rsim-evidence (RSIM5 / UIC6) |
-| `project-make-repeating-children` | `project.make-repeating` | subtree | **TOLERATED(instance-next-sentinel, rt1-child-backlink)** | rsim-evidence (RSIM-P P1) |
-| `project-make-repeating-after-completion-children` | `project.make-repeating` | subtree | **TOLERATED(instance-next-sentinel, rt1-child-backlink)** | rsim-evidence (RSIM-R / was P4) |
-| `project-make-repeating-nested-flatten` | `project.make-repeating` | subtree | MATCH | rsim-evidence (RSIM-R flatten / RSIM-P2 A1) |
-| `project-make-repeating-terminal-children-preserve` | `project.make-repeating` | subtree | MATCH | rsim-evidence (RSIM-U) |
-| `project-make-repeating-trashed-child` | `project.make-repeating` | subtree | **TOLERATED(instance-next-sentinel, rt1-child-backlink)** | rsim-evidence (RSIM-S S-R1) |
-| `project-complete-instance-heading-cascade` | `project.complete` | subtree | MATCH | rsim-evidence (RSIM-P P2) |
+**The table below is the CURRENT standing (SFORD1, 2026-11-30): 45 cases, 16 app-verified, 29 simulator-anchored.** The Anchor column says which goldens are real app captures; a `simulator-anchored` row's cited evidence is what the behaviour was once checked against, not what this run compared with.
+
+| Case | Op | Family | Verdict | Anchor | App-side provenance |
+|---|---|---|---|---|---|
+| `todo-add-scheduled` | `todo.add` | crud | MATCH | simulator-anchored | frozen simulator output, NOT app-verified (cites suite-evidence (a-suite)) |
+| `todo-add-area` | `todo.add` | crud | MATCH | simulator-anchored | frozen simulator output, NOT app-verified (cites suite-evidence (a/e-suite)) |
+| `todo-update` | `todo.update` | crud | MATCH | simulator-anchored | frozen simulator output, NOT app-verified (cites suite-evidence (u/e-suite)) |
+| `todo-complete` | `todo.complete` | crud | MATCH | **app-verified** | app-captured (frozen from simfid-clone-20261130-172909, 3.25 / golden-v6; earlier clone-drive (simfid-clone-20261124-114849, 3.25 / golden-v6)) |
+| `todo-cancel` | `todo.cancel` | crud | MATCH | **app-verified** | app-captured (frozen from simfid-clone-20261130-172909, 3.25 / golden-v6; earlier clone-drive (simfid-clone-20261124-114849, 3.25 / golden-v6)) |
+| `todo-reopen` | `todo.reopen` | crud | MATCH (fixture + tolerance fix landed — see the RESOLVED note; momentarily TOLERATED under the raw clone leg) | **app-verified** | app-captured (frozen from simfid-clone-20261130-172909, 3.25 / golden-v6; earlier clone-drive (simfid-clone-20261124-114849, 3.25 / golden-v6)) |
+| `todo-delete` | `todo.delete` | crud | MATCH | **app-verified** | app-captured (frozen from simfid-clone-20261130-172909, 3.25 / golden-v6; earlier clone-drive (simfid-clone-20261124-114849, 3.25 / golden-v6)) |
+| `todo-restore` | `todo.restore` | crud | MATCH | simulator-anchored | frozen simulator output, NOT app-verified (cites suite-evidence (e-suite E15)) |
+| `todo-move-project` | `todo.move` | crud | MATCH | simulator-anchored | frozen simulator output, NOT app-verified (cites suite-evidence (o/e-suite)) |
+| `todo-move-inbox-promote` | `todo.move` | crud | MATCH | simulator-anchored | frozen simulator output, NOT app-verified (cites suite-evidence (filing-semantics fix)) |
+| `todo-move-inbox` | `todo.move` | crud | MATCH | simulator-anchored | frozen simulator output, NOT app-verified (cites suite-evidence (e-suite)) |
+| `todo-move-heading` | `todo.move` | crud | MATCH | simulator-anchored | frozen simulator output, NOT app-verified (cites suite-evidence (o-suite)) |
+| `todo-set-tags` | `todo.set-tags` | crud | MATCH | simulator-anchored | frozen simulator output, NOT app-verified (cites suite-evidence (e-suite)) |
+| `todo-replace-checklist` | `todo.replace-checklist` | crud | MATCH | simulator-anchored | frozen simulator output, NOT app-verified (cites suite-evidence (p-suite P18)) |
+| `project-add-area` | `project.add` | crud | MATCH | simulator-anchored | frozen simulator output, NOT app-verified (cites suite-evidence (a-suite)) |
+| `project-update` | `project.update` | crud | MATCH | **app-verified** | app-captured (frozen from simfid-clone-20261130-172909, 3.25 / golden-v6; earlier clone-drive (simfid-clone-20261124-114849, 3.25 / golden-v6)) |
+| `project-complete-cascade` | `project.complete` | crud | MATCH | simulator-anchored | frozen simulator output, NOT app-verified (cites suite-evidence (p-suite T08)) |
+| `area-add` | `area.add` | crud | MATCH | simulator-anchored | frozen simulator output, NOT app-verified (cites suite-evidence (a-suite)) |
+| `area-update-tags` | `area.update` | crud | MATCH | simulator-anchored | frozen simulator output, NOT app-verified (cites suite-evidence (e-suite)) |
+| `tag-add-root` | `tag.add` | crud | MATCH | **app-verified** | app-captured (frozen from simfid-clone-20261130-172909, 3.25 / golden-v6; earlier clone-drive (simfid-clone-20261124-114849, 3.25 / golden-v6)) |
+| `tag-add-nested` | `tag.add` | crud | MATCH | simulator-anchored | frozen simulator output, NOT app-verified (cites suite-evidence (e-suite)) |
+| `heading-create` | `heading.create` | crud | MATCH | simulator-anchored | frozen simulator output, NOT app-verified (cites suite-evidence (s-suite S02 / HX)) |
+| `todo-make-repeating-fixed` | `todo.make-repeating` | recurrence | **TOLERATED(instance-next-sentinel)** | simulator-anchored | frozen simulator output, NOT app-verified (cites rsim-evidence (RSIM1)) |
+| `todo-make-repeating-deadline-preserve` | `todo.make-repeating` | recurrence | MATCH | simulator-anchored | frozen simulator output, NOT app-verified (cites rsim-evidence (RSIM-T)) |
+| `todo-make-repeating-after-completion` | `todo.make-repeating` | recurrence | MATCH | simulator-anchored | frozen simulator output, NOT app-verified (cites rsim-evidence (RSIM2)) |
+| `todo-complete-after-completion-instance` | `todo.complete` | recurrence | MATCH | simulator-anchored | frozen simulator output, NOT app-verified (cites rsim-evidence (RSIM4)) |
+| `todo-reschedule-repeat` | `todo.reschedule-repeat` | recurrence | MATCH | simulator-anchored | frozen simulator output, NOT app-verified (cites rsim-evidence (RSIM5)) |
+| `project-make-repeating-fixed` | `project.make-repeating` | recurrence | **TOLERATED(instance-next-sentinel)** | simulator-anchored | frozen simulator output, NOT app-verified (cites rsim-evidence (RSIM6)) |
+| `project-reschedule-repeat` | `project.reschedule-repeat` | recurrence | MATCH | simulator-anchored | frozen simulator output, NOT app-verified (cites rsim-evidence (RSIM5 / UIC6)) |
+| `project-make-repeating-children` | `project.make-repeating` | subtree | **TOLERATED(instance-next-sentinel, rt1-child-backlink)** | simulator-anchored | frozen simulator output, NOT app-verified (cites rsim-evidence (RSIM-P P1)) |
+| `project-make-repeating-after-completion-children` | `project.make-repeating` | subtree | **TOLERATED(instance-next-sentinel, rt1-child-backlink)** | simulator-anchored | frozen simulator output, NOT app-verified (cites rsim-evidence (RSIM-R / was P4)) |
+| `project-make-repeating-nested-flatten` | `project.make-repeating` | subtree | MATCH | simulator-anchored | frozen simulator output, NOT app-verified (cites rsim-evidence (RSIM-R flatten / RSIM-P2 A1)) |
+| `project-make-repeating-terminal-children-preserve` | `project.make-repeating` | subtree | MATCH | simulator-anchored | frozen simulator output, NOT app-verified (cites rsim-evidence (RSIM-U)) |
+| `project-make-repeating-trashed-child` | `project.make-repeating` | subtree | **TOLERATED(instance-next-sentinel, rt1-child-backlink)** | simulator-anchored | frozen simulator output, NOT app-verified (cites rsim-evidence (RSIM-S S-R1)) |
+| `project-complete-instance-heading-cascade` | `project.complete` | subtree | MATCH | simulator-anchored | frozen simulator output, NOT app-verified (cites rsim-evidence (RSIM-P P2)) |
+| `move-order-project` | `todo.move` | order | TOLERATED(reorder-route-umd) | **app-verified** | app-captured (simfid-clone-20261130-172909, 3.25 / golden-v6; SFORD1) |
+| `move-order-area` | `todo.move` | order | MATCH (DIVERGENT before the SFORD1 simulator fix) | **app-verified** | app-captured (simfid-clone-20261130-172909, 3.25 / golden-v6; SFORD1) |
+| `move-order-heading` | `todo.move` | order | MATCH (DIVERGENT before the fix) | **app-verified** | app-captured (simfid-clone-20261130-172909, 3.25 / golden-v6; SFORD1) |
+| `move-order-inbox` | `todo.move` | order | MATCH | **app-verified** | app-captured (simfid-clone-20261130-172909, 3.25 / golden-v6; SFORD1) |
+| `move-order-today-project` | `todo.move` | order | MATCH (DIVERGENT before the fix) | **app-verified** | app-captured (simfid-clone-20261130-172909, 3.25 / golden-v6; SFORD1) |
+| `reorder-today` | `reorder` | order | TOLERATED(reorder-route-umd) | **app-verified** | app-captured (simfid-clone-20261130-172909, 3.25 / golden-v6; SFORD1) |
+| `reorder-inbox` | `reorder` | order | TOLERATED(reorder-route-umd) | **app-verified** | app-captured (simfid-clone-20261130-172909, 3.25 / golden-v6; SFORD1) |
+| `reorder-someday` | `reorder` | order | TOLERATED(reorder-route-umd) | **app-verified** | app-captured (simfid-clone-20261130-172909, 3.25 / golden-v6; SFORD1) |
+| `reorder-anytime` | `reorder` | order | MATCH (DIVERGENT + replay error before the fix) | **app-verified** | app-captured (simfid-clone-20261130-172909, 3.25 / golden-v6; SFORD1) |
+| `reorder-project` | `reorder` | order | TOLERATED(reorder-route-umd) | **app-verified** | app-captured (simfid-clone-20261130-172909, 3.25 / golden-v6; SFORD1) |
 
 ## Reading the verdicts (divergence analysis)
 

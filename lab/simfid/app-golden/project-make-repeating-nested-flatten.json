@@ -1,0 +1,156 @@
+{
+  "anchor": "simulator-anchored",
+  "source": "simulator output + rsim-evidence derivation",
+  "evidence": "RSIM-R flatten / RSIM-P2 A1 (docs/lab/rsim-results.md §RSIM-R)",
+  "delta": {
+    "inserted": [
+      {
+        "placeholder": "project:SF Gamma Proj#1",
+        "table": "TMTask",
+        "fields": {
+          "type": 1,
+          "status": 0,
+          "stopDate": null,
+          "trashed": 0,
+          "title": "SF Gamma Proj",
+          "notes": "",
+          "start": 2,
+          "startDate": null,
+          "startBucket": 0,
+          "reminderTime": null,
+          "deadline": null,
+          "index": "rank:0",
+          "todayIndex": "rank:0",
+          "todayIndexReferenceDate": null,
+          "area": null,
+          "project": null,
+          "heading": null,
+          "checklistItemsCount": 0,
+          "openChecklistItemsCount": 0,
+          "rt1_repeatingTemplate": null,
+          "rt1_recurrenceRule": "rule:fixed;weekly;1;ts0;[d_m_w0o_]",
+          "rt1_instanceCreationCount": 1,
+          "rt1_instanceCreationStartDate": 132806144,
+          "rt1_nextInstanceStartDate": 132806144,
+          "rt1_afterCompletionReferenceDate": null,
+          "creationDate": "date:2026-07-05",
+          "userModificationDate": "date:2026-07-05"
+        }
+      },
+      {
+        "placeholder": "todo:SF Nested Rep#1",
+        "table": "TMTask",
+        "fields": {
+          "type": 0,
+          "status": 0,
+          "stopDate": null,
+          "trashed": 0,
+          "title": "SF Nested Rep",
+          "notes": "",
+          "start": 1,
+          "startDate": null,
+          "startBucket": 0,
+          "reminderTime": null,
+          "deadline": null,
+          "index": "rank:2",
+          "todayIndex": "rank:0",
+          "todayIndexReferenceDate": null,
+          "area": null,
+          "project": "project:SF Gamma Proj#1",
+          "heading": null,
+          "checklistItemsCount": 0,
+          "openChecklistItemsCount": 0,
+          "rt1_repeatingTemplate": null,
+          "rt1_recurrenceRule": null,
+          "rt1_instanceCreationCount": null,
+          "rt1_instanceCreationStartDate": null,
+          "rt1_nextInstanceStartDate": null,
+          "rt1_afterCompletionReferenceDate": null,
+          "creationDate": "date:2026-07-05",
+          "userModificationDate": "date:2026-07-05"
+        }
+      },
+      {
+        "placeholder": "todo:SF Plain Task#1",
+        "table": "TMTask",
+        "fields": {
+          "type": 0,
+          "status": 0,
+          "stopDate": null,
+          "trashed": 0,
+          "title": "SF Plain Task",
+          "notes": "",
+          "start": 1,
+          "startDate": null,
+          "startBucket": 0,
+          "reminderTime": null,
+          "deadline": null,
+          "index": "rank:0",
+          "todayIndex": "rank:0",
+          "todayIndexReferenceDate": null,
+          "area": null,
+          "project": "project:SF Gamma Proj#1",
+          "heading": null,
+          "checklistItemsCount": 0,
+          "openChecklistItemsCount": 0,
+          "rt1_repeatingTemplate": null,
+          "rt1_recurrenceRule": null,
+          "rt1_instanceCreationCount": null,
+          "rt1_instanceCreationStartDate": null,
+          "rt1_nextInstanceStartDate": null,
+          "rt1_afterCompletionReferenceDate": null,
+          "creationDate": "date:2026-07-05",
+          "userModificationDate": "date:2026-07-05"
+        }
+      },
+      {
+        "placeholder": "todo:SF Plain Task#1|tag:SF GammaTag#0",
+        "table": "TMTaskTag",
+        "fields": {
+          "tasks": "todo:SF Plain Task#1",
+          "tags": "tag:SF GammaTag#0"
+        }
+      }
+    ],
+    "deleted": [
+      {
+        "placeholder": "todo:SF Nested Rep#2",
+        "table": "TMTask"
+      }
+    ],
+    "changed": [
+      {
+        "placeholder": "project:SF Gamma Proj#0",
+        "table": "TMTask",
+        "fields": [
+          {
+            "field": "rt1_repeatingTemplate",
+            "before": null,
+            "after": "project:SF Gamma Proj#1"
+          },
+          {
+            "field": "startDate",
+            "before": null,
+            "after": 132805248
+          },
+          {
+            "field": "userModificationDate",
+            "before": "date:2026-05-28",
+            "after": "date:2026-07-05"
+          }
+        ]
+      },
+      {
+        "placeholder": "todo:SF Nested Rep#0",
+        "table": "TMTask",
+        "fields": [
+          {
+            "field": "rt1_repeatingTemplate",
+            "before": "todo:SF Nested Rep#2",
+            "after": null
+          }
+        ]
+      }
+    ]
+  }
+}

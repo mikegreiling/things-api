@@ -1,0 +1,37 @@
+{
+  "anchor": "simulator-anchored",
+  "source": "simulator output + rsim-evidence derivation",
+  "evidence": "RSIM5 (docs/lab/rsim-results.md)",
+  "delta": {
+    "inserted": [],
+    "deleted": [],
+    "changed": [
+      {
+        "placeholder": "todo:SF Sweep Deck#0",
+        "table": "TMTask",
+        "fields": [
+          {
+            "field": "rt1_instanceCreationStartDate",
+            "before": null,
+            "after": 132805504
+          },
+          {
+            "field": "rt1_nextInstanceStartDate",
+            "before": 132805376,
+            "after": 132805504
+          },
+          {
+            "field": "rt1_recurrenceRule",
+            "before": "rule:fixed;weekly;1;ts0;[d_m_w0o_]",
+            "after": "rule:fixed;daily;2;ts0;[d1m_w_o_]"
+          },
+          {
+            "field": "userModificationDate",
+            "before": "date:2026-05-28",
+            "after": "date:2026-07-05"
+          }
+        ]
+      }
+    ]
+  }
+}

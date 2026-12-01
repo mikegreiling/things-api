@@ -1,0 +1,72 @@
+{
+  "anchor": "simulator-anchored",
+  "source": "simulator output + suite-evidence derivation",
+  "evidence": "a-suite / write-simulator.test.ts",
+  "delta": {
+    "inserted": [
+      {
+        "placeholder": "checklist:outline#0",
+        "table": "TMChecklistItem",
+        "fields": {
+          "title": "outline",
+          "status": 0,
+          "index": "rank:0",
+          "task": "todo:SF Add Report#0"
+        }
+      },
+      {
+        "placeholder": "checklist:prose#0",
+        "table": "TMChecklistItem",
+        "fields": {
+          "title": "prose",
+          "status": 0,
+          "index": "rank:1",
+          "task": "todo:SF Add Report#0"
+        }
+      },
+      {
+        "placeholder": "todo:SF Add Report#0",
+        "table": "TMTask",
+        "fields": {
+          "type": 0,
+          "status": 0,
+          "stopDate": null,
+          "trashed": 0,
+          "title": "SF Add Report",
+          "notes": "draft first",
+          "start": 1,
+          "startDate": 132805248,
+          "startBucket": 0,
+          "reminderTime": 635437056,
+          "deadline": 132805888,
+          "index": "rank:0",
+          "todayIndex": "rank:0",
+          "todayIndexReferenceDate": null,
+          "area": null,
+          "project": null,
+          "heading": null,
+          "checklistItemsCount": 2,
+          "openChecklistItemsCount": 2,
+          "rt1_repeatingTemplate": null,
+          "rt1_recurrenceRule": null,
+          "rt1_instanceCreationCount": null,
+          "rt1_instanceCreationStartDate": null,
+          "rt1_nextInstanceStartDate": null,
+          "rt1_afterCompletionReferenceDate": null,
+          "creationDate": "date:2026-07-05",
+          "userModificationDate": "date:2026-07-05"
+        }
+      },
+      {
+        "placeholder": "todo:SF Add Report#0|tag:focus#0",
+        "table": "TMTaskTag",
+        "fields": {
+          "tasks": "todo:SF Add Report#0",
+          "tags": "tag:focus#0"
+        }
+      }
+    ],
+    "deleted": [],
+    "changed": []
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "anchor": "simulator-anchored",
+  "source": "simulator output + suite-evidence derivation",
+  "evidence": "p-suite P18",
+  "delta": {
+    "inserted": [
+      {
+        "placeholder": "checklist:a#0",
+        "table": "TMChecklistItem",
+        "fields": {
+          "title": "a",
+          "status": 0,
+          "index": "rank:0",
+          "task": "todo:SF Checklist#0"
+        }
+      },
+      {
+        "placeholder": "checklist:b#0",
+        "table": "TMChecklistItem",
+        "fields": {
+          "title": "b",
+          "status": 3,
+          "index": "rank:1",
+          "task": "todo:SF Checklist#0"
+        }
+      }
+    ],
+    "deleted": [
+      {
+        "placeholder": "checklist:stale#0",
+        "table": "TMChecklistItem"
+      }
+    ],
+    "changed": [
+      {
+        "placeholder": "todo:SF Checklist#0",
+        "table": "TMTask",
+        "fields": [
+          {
+            "field": "checklistItemsCount",
+            "before": 0,
+            "after": 2
+          },
+          {
+            "field": "openChecklistItemsCount",
+            "before": 0,
+            "after": 1
+          },
+          {
+            "field": "userModificationDate",
+            "before": "date:2026-05-28",
+            "after": "date:2026-07-05"
+          }
+        ]
+      }
+    ]
+  }
+}

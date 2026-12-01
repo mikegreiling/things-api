@@ -1,0 +1,156 @@
+{
+  "anchor": "simulator-anchored",
+  "source": "simulator output + rsim-evidence derivation",
+  "evidence": "RSIM-S S-R1 (docs/lab/rsim-results.md §RSIM-S)",
+  "delta": {
+    "inserted": [
+      {
+        "placeholder": "project:SF SR Proj#1",
+        "table": "TMTask",
+        "fields": {
+          "type": 1,
+          "status": 0,
+          "stopDate": null,
+          "trashed": 0,
+          "title": "SF SR Proj",
+          "notes": "",
+          "start": 2,
+          "startDate": 132805248,
+          "startBucket": 0,
+          "reminderTime": null,
+          "deadline": null,
+          "index": "rank:0",
+          "todayIndex": "rank:0",
+          "todayIndexReferenceDate": null,
+          "area": "area:SF Zone SR#0",
+          "project": null,
+          "heading": null,
+          "checklistItemsCount": 0,
+          "openChecklistItemsCount": 0,
+          "rt1_repeatingTemplate": "project:SF SR Proj#2",
+          "rt1_recurrenceRule": null,
+          "rt1_instanceCreationCount": 0,
+          "rt1_instanceCreationStartDate": null,
+          "rt1_nextInstanceStartDate": 69760,
+          "rt1_afterCompletionReferenceDate": null,
+          "creationDate": "date:2026-07-05",
+          "userModificationDate": "date:2026-07-05"
+        }
+      },
+      {
+        "placeholder": "project:SF SR Proj#2",
+        "table": "TMTask",
+        "fields": {
+          "type": 1,
+          "status": 0,
+          "stopDate": null,
+          "trashed": 0,
+          "title": "SF SR Proj",
+          "notes": "",
+          "start": 2,
+          "startDate": null,
+          "startBucket": 0,
+          "reminderTime": null,
+          "deadline": null,
+          "index": "rank:0",
+          "todayIndex": "rank:0",
+          "todayIndexReferenceDate": null,
+          "area": "area:SF Zone SR#0",
+          "project": null,
+          "heading": null,
+          "checklistItemsCount": 0,
+          "openChecklistItemsCount": 0,
+          "rt1_repeatingTemplate": null,
+          "rt1_recurrenceRule": "rule:fixed;weekly;1;ts0;[d_m_w0o_]",
+          "rt1_instanceCreationCount": 1,
+          "rt1_instanceCreationStartDate": 132806144,
+          "rt1_nextInstanceStartDate": 132806144,
+          "rt1_afterCompletionReferenceDate": null,
+          "creationDate": "date:2026-07-05",
+          "userModificationDate": "date:2026-07-05"
+        }
+      },
+      {
+        "placeholder": "todo:SF SR Keep#1",
+        "table": "TMTask",
+        "fields": {
+          "type": 0,
+          "status": 0,
+          "stopDate": null,
+          "trashed": 0,
+          "title": "SF SR Keep",
+          "notes": "",
+          "start": 1,
+          "startDate": null,
+          "startBucket": 0,
+          "reminderTime": null,
+          "deadline": null,
+          "index": "rank:0",
+          "todayIndex": "rank:0",
+          "todayIndexReferenceDate": null,
+          "area": null,
+          "project": "project:SF SR Proj#1",
+          "heading": null,
+          "checklistItemsCount": 0,
+          "openChecklistItemsCount": 0,
+          "rt1_repeatingTemplate": "project:SF SR Proj#2",
+          "rt1_recurrenceRule": null,
+          "rt1_instanceCreationCount": null,
+          "rt1_instanceCreationStartDate": null,
+          "rt1_nextInstanceStartDate": null,
+          "rt1_afterCompletionReferenceDate": null,
+          "creationDate": "date:2026-07-05",
+          "userModificationDate": "date:2026-07-05"
+        }
+      },
+      {
+        "placeholder": "todo:SF SR Keep#2",
+        "table": "TMTask",
+        "fields": {
+          "type": 0,
+          "status": 0,
+          "stopDate": null,
+          "trashed": 0,
+          "title": "SF SR Keep",
+          "notes": "",
+          "start": 1,
+          "startDate": null,
+          "startBucket": 0,
+          "reminderTime": null,
+          "deadline": null,
+          "index": "rank:0",
+          "todayIndex": "rank:0",
+          "todayIndexReferenceDate": null,
+          "area": null,
+          "project": "project:SF SR Proj#2",
+          "heading": null,
+          "checklistItemsCount": 0,
+          "openChecklistItemsCount": 0,
+          "rt1_repeatingTemplate": null,
+          "rt1_recurrenceRule": null,
+          "rt1_instanceCreationCount": null,
+          "rt1_instanceCreationStartDate": null,
+          "rt1_nextInstanceStartDate": null,
+          "rt1_afterCompletionReferenceDate": null,
+          "creationDate": "date:2026-07-05",
+          "userModificationDate": "date:2026-07-05"
+        }
+      }
+    ],
+    "deleted": [
+      {
+        "placeholder": "project:SF SR Proj#0",
+        "table": "TMTask"
+      },
+      {
+        "placeholder": "todo:SF SR Gone#0",
+        "table": "TMTask"
+      },
+      {
+        "placeholder": "todo:SF SR Keep#0",
+        "table": "TMTask"
+      }
+    ],
+    "changed": []
+  }
+}

@@ -1,0 +1,360 @@
+{
+  "anchor": "simulator-anchored",
+  "source": "simulator output + rsim-evidence derivation",
+  "evidence": "RSIM-P P1 (docs/lab/rsim-results.md §RSIM-P)",
+  "delta": {
+    "inserted": [
+      {
+        "placeholder": "checklist:SF Sub 1#1",
+        "table": "TMChecklistItem",
+        "fields": {
+          "title": "SF Sub 1",
+          "status": 0,
+          "index": "rank:0",
+          "task": "todo:SF Task A1#1"
+        }
+      },
+      {
+        "placeholder": "checklist:SF Sub 1#2",
+        "table": "TMChecklistItem",
+        "fields": {
+          "title": "SF Sub 1",
+          "status": 0,
+          "index": "rank:0",
+          "task": "todo:SF Task A1#2"
+        }
+      },
+      {
+        "placeholder": "checklist:SF Sub 2#1",
+        "table": "TMChecklistItem",
+        "fields": {
+          "title": "SF Sub 2",
+          "status": 0,
+          "index": "rank:2",
+          "task": "todo:SF Task A1#1"
+        }
+      },
+      {
+        "placeholder": "checklist:SF Sub 2#2",
+        "table": "TMChecklistItem",
+        "fields": {
+          "title": "SF Sub 2",
+          "status": 0,
+          "index": "rank:2",
+          "task": "todo:SF Task A1#2"
+        }
+      },
+      {
+        "placeholder": "heading:SF Phase 1#1",
+        "table": "TMTask",
+        "fields": {
+          "type": 2,
+          "status": 0,
+          "stopDate": null,
+          "trashed": 0,
+          "title": "SF Phase 1",
+          "notes": "",
+          "start": 1,
+          "startDate": null,
+          "startBucket": 0,
+          "reminderTime": null,
+          "deadline": null,
+          "index": "rank:0",
+          "todayIndex": "rank:0",
+          "todayIndexReferenceDate": null,
+          "area": null,
+          "project": "project:SF Proj Alpha#1",
+          "heading": null,
+          "checklistItemsCount": 0,
+          "openChecklistItemsCount": 0,
+          "rt1_repeatingTemplate": null,
+          "rt1_recurrenceRule": null,
+          "rt1_instanceCreationCount": null,
+          "rt1_instanceCreationStartDate": null,
+          "rt1_nextInstanceStartDate": null,
+          "rt1_afterCompletionReferenceDate": null,
+          "creationDate": "date:2026-07-05",
+          "userModificationDate": "date:2026-07-05"
+        }
+      },
+      {
+        "placeholder": "heading:SF Phase 1#2",
+        "table": "TMTask",
+        "fields": {
+          "type": 2,
+          "status": 0,
+          "stopDate": null,
+          "trashed": 0,
+          "title": "SF Phase 1",
+          "notes": "",
+          "start": 1,
+          "startDate": null,
+          "startBucket": 0,
+          "reminderTime": null,
+          "deadline": null,
+          "index": "rank:0",
+          "todayIndex": "rank:0",
+          "todayIndexReferenceDate": null,
+          "area": null,
+          "project": "project:SF Proj Alpha#2",
+          "heading": null,
+          "checklistItemsCount": 0,
+          "openChecklistItemsCount": 0,
+          "rt1_repeatingTemplate": null,
+          "rt1_recurrenceRule": null,
+          "rt1_instanceCreationCount": null,
+          "rt1_instanceCreationStartDate": null,
+          "rt1_nextInstanceStartDate": null,
+          "rt1_afterCompletionReferenceDate": null,
+          "creationDate": "date:2026-07-05",
+          "userModificationDate": "date:2026-07-05"
+        }
+      },
+      {
+        "placeholder": "project:SF Proj Alpha#1",
+        "table": "TMTask",
+        "fields": {
+          "type": 1,
+          "status": 0,
+          "stopDate": null,
+          "trashed": 0,
+          "title": "SF Proj Alpha",
+          "notes": "",
+          "start": 2,
+          "startDate": 132805248,
+          "startBucket": 0,
+          "reminderTime": null,
+          "deadline": null,
+          "index": "rank:0",
+          "todayIndex": "rank:0",
+          "todayIndexReferenceDate": null,
+          "area": "area:SF Zone A#0",
+          "project": null,
+          "heading": null,
+          "checklistItemsCount": 0,
+          "openChecklistItemsCount": 0,
+          "rt1_repeatingTemplate": "project:SF Proj Alpha#2",
+          "rt1_recurrenceRule": null,
+          "rt1_instanceCreationCount": 0,
+          "rt1_instanceCreationStartDate": null,
+          "rt1_nextInstanceStartDate": 69760,
+          "rt1_afterCompletionReferenceDate": null,
+          "creationDate": "date:2026-07-05",
+          "userModificationDate": "date:2026-07-05"
+        }
+      },
+      {
+        "placeholder": "project:SF Proj Alpha#2",
+        "table": "TMTask",
+        "fields": {
+          "type": 1,
+          "status": 0,
+          "stopDate": null,
+          "trashed": 0,
+          "title": "SF Proj Alpha",
+          "notes": "",
+          "start": 2,
+          "startDate": null,
+          "startBucket": 0,
+          "reminderTime": null,
+          "deadline": null,
+          "index": "rank:0",
+          "todayIndex": "rank:0",
+          "todayIndexReferenceDate": null,
+          "area": "area:SF Zone A#0",
+          "project": null,
+          "heading": null,
+          "checklistItemsCount": 0,
+          "openChecklistItemsCount": 0,
+          "rt1_repeatingTemplate": null,
+          "rt1_recurrenceRule": "rule:fixed;weekly;1;ts0;[d_m_w0o_]",
+          "rt1_instanceCreationCount": 1,
+          "rt1_instanceCreationStartDate": 132806144,
+          "rt1_nextInstanceStartDate": 132806144,
+          "rt1_afterCompletionReferenceDate": null,
+          "creationDate": "date:2026-07-05",
+          "userModificationDate": "date:2026-07-05"
+        }
+      },
+      {
+        "placeholder": "todo:SF Task A1#1",
+        "table": "TMTask",
+        "fields": {
+          "type": 0,
+          "status": 0,
+          "stopDate": null,
+          "trashed": 0,
+          "title": "SF Task A1",
+          "notes": "",
+          "start": 1,
+          "startDate": null,
+          "startBucket": 0,
+          "reminderTime": null,
+          "deadline": null,
+          "index": "rank:0",
+          "todayIndex": "rank:0",
+          "todayIndexReferenceDate": null,
+          "area": null,
+          "project": null,
+          "heading": "heading:SF Phase 1#1",
+          "checklistItemsCount": 2,
+          "openChecklistItemsCount": 2,
+          "rt1_repeatingTemplate": null,
+          "rt1_recurrenceRule": null,
+          "rt1_instanceCreationCount": null,
+          "rt1_instanceCreationStartDate": null,
+          "rt1_nextInstanceStartDate": null,
+          "rt1_afterCompletionReferenceDate": null,
+          "creationDate": "date:2026-07-05",
+          "userModificationDate": "date:2026-07-05"
+        }
+      },
+      {
+        "placeholder": "todo:SF Task A1#2",
+        "table": "TMTask",
+        "fields": {
+          "type": 0,
+          "status": 0,
+          "stopDate": null,
+          "trashed": 0,
+          "title": "SF Task A1",
+          "notes": "",
+          "start": 1,
+          "startDate": null,
+          "startBucket": 0,
+          "reminderTime": null,
+          "deadline": null,
+          "index": "rank:0",
+          "todayIndex": "rank:0",
+          "todayIndexReferenceDate": null,
+          "area": null,
+          "project": null,
+          "heading": "heading:SF Phase 1#2",
+          "checklistItemsCount": 2,
+          "openChecklistItemsCount": 2,
+          "rt1_repeatingTemplate": null,
+          "rt1_recurrenceRule": null,
+          "rt1_instanceCreationCount": null,
+          "rt1_instanceCreationStartDate": null,
+          "rt1_nextInstanceStartDate": null,
+          "rt1_afterCompletionReferenceDate": null,
+          "creationDate": "date:2026-07-05",
+          "userModificationDate": "date:2026-07-05"
+        }
+      },
+      {
+        "placeholder": "todo:SF Task A2#1",
+        "table": "TMTask",
+        "fields": {
+          "type": 0,
+          "status": 0,
+          "stopDate": null,
+          "trashed": 0,
+          "title": "SF Task A2",
+          "notes": "",
+          "start": 1,
+          "startDate": null,
+          "startBucket": 0,
+          "reminderTime": null,
+          "deadline": null,
+          "index": "rank:6",
+          "todayIndex": "rank:0",
+          "todayIndexReferenceDate": null,
+          "area": null,
+          "project": "project:SF Proj Alpha#1",
+          "heading": null,
+          "checklistItemsCount": 0,
+          "openChecklistItemsCount": 0,
+          "rt1_repeatingTemplate": "project:SF Proj Alpha#2",
+          "rt1_recurrenceRule": null,
+          "rt1_instanceCreationCount": null,
+          "rt1_instanceCreationStartDate": null,
+          "rt1_nextInstanceStartDate": null,
+          "rt1_afterCompletionReferenceDate": null,
+          "creationDate": "date:2026-07-05",
+          "userModificationDate": "date:2026-07-05"
+        }
+      },
+      {
+        "placeholder": "todo:SF Task A2#2",
+        "table": "TMTask",
+        "fields": {
+          "type": 0,
+          "status": 0,
+          "stopDate": null,
+          "trashed": 0,
+          "title": "SF Task A2",
+          "notes": "",
+          "start": 1,
+          "startDate": null,
+          "startBucket": 0,
+          "reminderTime": null,
+          "deadline": null,
+          "index": "rank:6",
+          "todayIndex": "rank:0",
+          "todayIndexReferenceDate": null,
+          "area": null,
+          "project": "project:SF Proj Alpha#2",
+          "heading": null,
+          "checklistItemsCount": 0,
+          "openChecklistItemsCount": 0,
+          "rt1_repeatingTemplate": null,
+          "rt1_recurrenceRule": null,
+          "rt1_instanceCreationCount": null,
+          "rt1_instanceCreationStartDate": null,
+          "rt1_nextInstanceStartDate": null,
+          "rt1_afterCompletionReferenceDate": null,
+          "creationDate": "date:2026-07-05",
+          "userModificationDate": "date:2026-07-05"
+        }
+      },
+      {
+        "placeholder": "todo:SF Task A1#1|tag:SF AlphaTag#0",
+        "table": "TMTaskTag",
+        "fields": {
+          "tasks": "todo:SF Task A1#1",
+          "tags": "tag:SF AlphaTag#0"
+        }
+      },
+      {
+        "placeholder": "todo:SF Task A1#2|tag:SF AlphaTag#0",
+        "table": "TMTaskTag",
+        "fields": {
+          "tasks": "todo:SF Task A1#2",
+          "tags": "tag:SF AlphaTag#0"
+        }
+      }
+    ],
+    "deleted": [
+      {
+        "placeholder": "checklist:SF Sub 1#0",
+        "table": "TMChecklistItem"
+      },
+      {
+        "placeholder": "checklist:SF Sub 2#0",
+        "table": "TMChecklistItem"
+      },
+      {
+        "placeholder": "heading:SF Phase 1#0",
+        "table": "TMTask"
+      },
+      {
+        "placeholder": "project:SF Proj Alpha#0",
+        "table": "TMTask"
+      },
+      {
+        "placeholder": "todo:SF Task A1#0",
+        "table": "TMTask"
+      },
+      {
+        "placeholder": "todo:SF Task A2#0",
+        "table": "TMTask"
+      },
+      {
+        "placeholder": "todo:SF Task A1#0|tag:SF AlphaTag#0",
+        "table": "TMTaskTag"
+      }
+    ],
+    "changed": []
+  }
+}

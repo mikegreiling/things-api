@@ -37,6 +37,7 @@ const TASK_COLUMNS = [
   "deadline",
   "index",
   "todayIndex",
+  "todayIndexReferenceDate",
   "area",
   "project",
   "heading",

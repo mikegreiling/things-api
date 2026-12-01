@@ -1,0 +1,53 @@
+{
+  "anchor": "simulator-anchored",
+  "source": "simulator output + suite-evidence derivation",
+  "evidence": "p-suite T08",
+  "delta": {
+    "inserted": [],
+    "deleted": [],
+    "changed": [
+      {
+        "placeholder": "project:SF Cascade#0",
+        "table": "TMTask",
+        "fields": [
+          {
+            "field": "status",
+            "before": 0,
+            "after": 3
+          },
+          {
+            "field": "stopDate",
+            "before": null,
+            "after": "date:2026-07-05"
+          },
+          {
+            "field": "userModificationDate",
+            "before": "date:2026-05-28",
+            "after": "date:2026-07-05"
+          }
+        ]
+      },
+      {
+        "placeholder": "todo:SF Open Child#0",
+        "table": "TMTask",
+        "fields": [
+          {
+            "field": "status",
+            "before": 0,
+            "after": 3
+          },
+          {
+            "field": "stopDate",
+            "before": null,
+            "after": "date:2026-07-05"
+          },
+          {
+            "field": "userModificationDate",
+            "before": "date:2026-05-28",
+            "after": "date:2026-07-05"
+          }
+        ]
+      }
+    ]
+  }
+}

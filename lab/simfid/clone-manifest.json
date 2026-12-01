@@ -1,5 +1,5 @@
 {
-  "_comment": "SIMFID clone-drive manifest — the headless-drivable subset of SIMFID_CASES (lab/simfid/cases.ts). Each case's `id` MUST match a case id there so its fresh app delta OVERRIDES the banked-evidence golden. This starter set is the most pre-state-immune cases (single-row status/trash flips + pure inserts); the first successful clone drive validates the harness end-to-end, after which the CRUD cases with subtler pre-states (inbox-promotion start values, tag/checklist joins) are added with confirmed CLI seeding. The recurrence family stays on RSIM evidence-derived goldens (tier-3 ui-vector — needs the AXVM1 Accessibility grant, out of scope for this headless driver).",
+  "_comment": "SIMFID clone-drive manifest — the headless-drivable subset of SIMFID_CASES (lab/simfid/cases.ts). Each case's `id` MUST match a case id there so its fresh app delta OVERRIDES the banked golden. The six CRUD cases are pre-state-immune single-row flips and inserts. The ORDER cases (`move-order-*`, `reorder-*`, SFORD1) seed several rows with DISTINCT ranks through the CLI and drive the shipped `todo move` / `reorder` verbs; their final container order is compared as an ordered list of fixture titles (cases.ts `order`), and the start order is checked first so a fixture mismatch reads as a harness error, never a divergence. The recurrence family stays on banked RSIM evidence (tier-3 ui-vector — needs the AXVM1 Accessibility grant, out of scope for this headless driver).",
   "cases": [
     {
       "id": "todo-complete",
@@ -39,6 +39,125 @@
       "titles": ["SF Launch", "SF Launch v2"],
       "seed": [{ "args": ["project", "add", "SF Launch"], "as": "P" }],
       "op": ["project", "update", "{P}", "--title", "SF Launch v2"]
+    },
+    {
+      "id": "move-order-project",
+      "titles": [
+        "SF MP Proj",
+        "SF MP Kid A",
+        "SF MP Kid B",
+        "SF MP Src",
+        "SF MP Src 1",
+        "SF MP Src 2",
+        "SF MP Movee"
+      ],
+      "seed": [
+        { "args": ["project", "add", "SF MP Proj"], "as": "P" },
+        { "args": ["todo", "add", "SF MP Kid A", "--project", "{P}"] },
+        { "args": ["todo", "add", "SF MP Kid B", "--project", "{P}"] },
+        { "args": ["project", "add", "SF MP Src"], "as": "S" },
+        { "args": ["todo", "add", "SF MP Src 1", "--project", "{S}"] },
+        { "args": ["todo", "add", "SF MP Src 2", "--project", "{S}"] },
+        { "args": ["todo", "add", "SF MP Movee", "--project", "{S}"], "as": "M" }
+      ],
+      "op": ["todo", "move", "{M}", "--to-project", "{P}"]
+    },
+    {
+      "id": "move-order-area",
+      "titles": ["SF MA Area", "SF MA Kid A", "SF MA Kid B", "SF MA Kid C", "SF MA Movee"],
+      "seed": [
+        { "args": ["area", "add", "SF MA Area"], "as": "A" },
+        { "args": ["todo", "add", "SF MA Kid A", "--area", "{A}", "--when", "anytime"] },
+        { "args": ["todo", "add", "SF MA Kid B", "--area", "{A}", "--when", "anytime"] },
+        { "args": ["todo", "add", "SF MA Kid C", "--area", "{A}", "--when", "anytime"] },
+        { "args": ["todo", "add", "SF MA Movee"], "as": "M" }
+      ],
+      "op": ["todo", "move", "{M}", "--to-area", "{A}"]
+    },
+    {
+      "id": "move-order-heading",
+      "titles": ["SF MH Proj", "SF MH Head", "SF MH Kid A", "SF MH Kid B", "SF MH Movee"],
+      "seed": [
+        { "args": ["project", "add", "SF MH Proj"], "as": "P" },
+        { "args": ["project", "add-heading", "{P}", "SF MH Head"] },
+        { "args": ["todo", "add", "SF MH Kid A", "--project", "{P}", "--heading", "SF MH Head"] },
+        { "args": ["todo", "add", "SF MH Kid B", "--project", "{P}", "--heading", "SF MH Head"] },
+        { "args": ["todo", "add", "SF MH Movee", "--when", "anytime"], "as": "M" }
+      ],
+      "op": ["todo", "move", "{M}", "--to-project", "{P}", "--to-heading", "SF MH Head"]
+    },
+    {
+      "id": "move-order-inbox",
+      "titles": ["SF MI Proj", "SF MI Kid A", "SF MI Kid B", "SF MI Movee"],
+      "seed": [
+        { "args": ["todo", "add", "SF MI Kid A"] },
+        { "args": ["todo", "add", "SF MI Kid B"] },
+        { "args": ["project", "add", "SF MI Proj"], "as": "P" },
+        { "args": ["todo", "add", "SF MI Movee", "--project", "{P}"], "as": "M" }
+      ],
+      "op": ["todo", "move", "{M}", "--inbox"]
+    },
+    {
+      "id": "move-order-today-project",
+      "titles": ["SF MT Proj", "SF MT Kid A", "SF MT Kid B", "SF MT Movee"],
+      "seed": [
+        { "args": ["project", "add", "SF MT Proj"], "as": "P" },
+        { "args": ["todo", "add", "SF MT Kid A", "--project", "{P}"] },
+        { "args": ["todo", "add", "SF MT Kid B", "--project", "{P}"] },
+        { "args": ["todo", "add", "SF MT Movee", "--when", "today"], "as": "M" }
+      ],
+      "op": ["todo", "move", "{M}", "--to-project", "{P}"]
+    },
+    {
+      "id": "reorder-today",
+      "titles": ["SF RT A", "SF RT B", "SF RT C"],
+      "seed": [
+        { "args": ["todo", "add", "SF RT A", "--when", "today"], "as": "A" },
+        { "args": ["todo", "add", "SF RT B", "--when", "today"], "as": "B" },
+        { "args": ["todo", "add", "SF RT C", "--when", "today"], "as": "C" }
+      ],
+      "op": ["reorder", "{B}", "{C}", "{A}", "--in", "today"]
+    },
+    {
+      "id": "reorder-inbox",
+      "titles": ["SF RI A", "SF RI B", "SF RI C"],
+      "seed": [
+        { "args": ["todo", "add", "SF RI A"], "as": "A" },
+        { "args": ["todo", "add", "SF RI B"], "as": "B" },
+        { "args": ["todo", "add", "SF RI C"], "as": "C" }
+      ],
+      "op": ["reorder", "{B}", "{C}", "{A}", "--in", "inbox"]
+    },
+    {
+      "id": "reorder-someday",
+      "titles": ["SF RS A", "SF RS B", "SF RS C"],
+      "seed": [
+        { "args": ["todo", "add", "SF RS A", "--when", "someday"], "as": "A" },
+        { "args": ["todo", "add", "SF RS B", "--when", "someday"], "as": "B" },
+        { "args": ["todo", "add", "SF RS C", "--when", "someday"], "as": "C" }
+      ],
+      "op": ["reorder", "{B}", "{C}", "{A}", "--in", "someday"]
+    },
+    {
+      "id": "reorder-anytime",
+      "titles": ["SF RA A", "SF RA B", "SF RA C"],
+      "seed": [
+        { "args": ["todo", "add", "SF RA A", "--when", "anytime"], "as": "A" },
+        { "args": ["todo", "add", "SF RA B", "--when", "anytime"], "as": "B" },
+        { "args": ["todo", "add", "SF RA C", "--when", "anytime"], "as": "C" }
+      ],
+      "op": ["reorder", "{B}", "{C}", "{A}", "--in", "anytime"]
+    },
+    {
+      "id": "reorder-project",
+      "titles": ["SF RP Proj", "SF RP A", "SF RP B", "SF RP C"],
+      "seed": [
+        { "args": ["project", "add", "SF RP Proj"], "as": "P" },
+        { "args": ["todo", "add", "SF RP A", "--project", "{P}"], "as": "A" },
+        { "args": ["todo", "add", "SF RP B", "--project", "{P}"], "as": "B" },
+        { "args": ["todo", "add", "SF RP C", "--project", "{P}"], "as": "C" }
+      ],
+      "op": ["reorder", "{B}", "{C}", "{A}"]
     }
   ]
 }

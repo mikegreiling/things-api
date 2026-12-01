@@ -1,0 +1,61 @@
+{
+  "anchor": "app-captured",
+  "source": "simfid-clone-20261130-172909",
+  "app": "Things 3.25 (build 32500008) / things-lab-golden-v6",
+  "evidence": "SFORD1 clone capture; ORD-16 (INBOXBACK)",
+  "delta": {
+    "inserted": [],
+    "deleted": [],
+    "changed": [
+      {
+        "placeholder": "todo:SF RI A#0",
+        "table": "TMTask",
+        "fields": [
+          {
+            "field": "userModificationDate",
+            "before": "date:2026-07-05",
+            "after": "date:2026-07-05"
+          }
+        ]
+      },
+      {
+        "placeholder": "todo:SF RI B#0",
+        "table": "TMTask",
+        "fields": [
+          {
+            "field": "index",
+            "before": "idx:masked",
+            "after": "idx:masked"
+          },
+          {
+            "field": "userModificationDate",
+            "before": "date:2026-07-05",
+            "after": "date:2026-07-05"
+          }
+        ]
+      },
+      {
+        "placeholder": "todo:SF RI C#0",
+        "table": "TMTask",
+        "fields": [
+          {
+            "field": "index",
+            "before": "idx:masked",
+            "after": "idx:masked"
+          },
+          {
+            "field": "userModificationDate",
+            "before": "date:2026-07-05",
+            "after": "date:2026-07-05"
+          }
+        ]
+      }
+    ],
+    "order": {
+      "inbox": {
+        "before": ["SF RI C", "SF RI B", "SF RI A"],
+        "after": ["SF RI B", "SF RI C", "SF RI A"]
+      }
+    }
+  }
+}

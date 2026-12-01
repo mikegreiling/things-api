@@ -25,6 +25,7 @@ import { planUndo } from "../../src/write/undo.ts";
 import type { ReorderParams } from "../../src/write/operations.ts";
 import type { WriteVector } from "../../src/write/vectors/types.ts";
 import { buildFixtureDb, type FixtureDb } from "../fixtures/build-db.ts";
+import { fakeClockPoller } from "../fixtures/fake-clock-poller.ts";
 import { seedArea, seedHeading, seedProject, seedTodo } from "../fixtures/seed.ts";
 
 const NOW = new Date("2026-07-05T12:00:00Z");
@@ -110,6 +111,8 @@ function deps(vectors: WriteVector[], overrides: Partial<WriteDeps> = {}): Write
     ensureRunning: async () => true,
     now: () => NOW,
     sdefProbe: () => true,
+    // The failed-leg cells' 2 s recovery re-verify elapses on a fake clock.
+    poller: fakeClockPoller(),
     ...overrides,
   };
 }

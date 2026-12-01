@@ -1,0 +1,66 @@
+{
+  "anchor": "app-captured",
+  "source": "simfid-clone-20261130-172909",
+  "app": "Things 3.25 (build 32500008) / things-lab-golden-v6",
+  "evidence": "SFORD1 clone capture; ORD-4/ORD-22 (today bounce on ≥3.23)",
+  "delta": {
+    "inserted": [],
+    "deleted": [],
+    "changed": [
+      {
+        "placeholder": "todo:SF RT A#0",
+        "table": "TMTask",
+        "fields": [
+          {
+            "field": "todayIndex",
+            "before": "idx:masked",
+            "after": "idx:masked"
+          },
+          {
+            "field": "userModificationDate",
+            "before": "date:2026-07-05",
+            "after": "date:2026-07-05"
+          }
+        ]
+      },
+      {
+        "placeholder": "todo:SF RT B#0",
+        "table": "TMTask",
+        "fields": [
+          {
+            "field": "todayIndex",
+            "before": "idx:masked",
+            "after": "idx:masked"
+          },
+          {
+            "field": "userModificationDate",
+            "before": "date:2026-07-05",
+            "after": "date:2026-07-05"
+          }
+        ]
+      },
+      {
+        "placeholder": "todo:SF RT C#0",
+        "table": "TMTask",
+        "fields": [
+          {
+            "field": "todayIndex",
+            "before": "idx:masked",
+            "after": "idx:masked"
+          },
+          {
+            "field": "userModificationDate",
+            "before": "date:2026-07-05",
+            "after": "date:2026-07-05"
+          }
+        ]
+      }
+    ],
+    "order": {
+      "today": {
+        "before": ["SF RT C", "SF RT B", "SF RT A"],
+        "after": ["SF RT B", "SF RT C", "SF RT A"]
+      }
+    }
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "anchor": "simulator-anchored",
+  "source": "simulator output + rsim-evidence derivation",
+  "evidence": "RSIM4 (docs/lab/rsim-results.md)",
+  "delta": {
+    "inserted": [],
+    "deleted": [],
+    "changed": [
+      {
+        "placeholder": "todo:SF Compost#0",
+        "table": "TMTask",
+        "fields": [
+          {
+            "field": "status",
+            "before": 0,
+            "after": 3
+          },
+          {
+            "field": "stopDate",
+            "before": null,
+            "after": "date:2026-07-05"
+          },
+          {
+            "field": "userModificationDate",
+            "before": "date:2026-05-28",
+            "after": "date:2026-07-05"
+          }
+        ]
+      },
+      {
+        "placeholder": "todo:SF Compost#1",
+        "table": "TMTask",
+        "fields": [
+          {
+            "field": "rt1_afterCompletionReferenceDate",
+            "before": null,
+            "after": 132805248
+          },
+          {
+            "field": "rt1_nextInstanceStartDate",
+            "before": null,
+            "after": 132806144
+          },
+          {
+            "field": "userModificationDate",
+            "before": "date:2026-05-28",
+            "after": "date:2026-07-05"
+          }
+        ]
+      }
+    ]
+  }
+}

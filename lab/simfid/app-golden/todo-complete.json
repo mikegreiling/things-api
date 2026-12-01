@@ -1,0 +1,33 @@
+{
+  "anchor": "app-captured",
+  "source": "simfid-clone-20261130-172909",
+  "app": "Things 3.25 (build 32500008) / things-lab-golden-v6",
+  "evidence": "u-suite",
+  "delta": {
+    "inserted": [],
+    "deleted": [],
+    "changed": [
+      {
+        "placeholder": "todo:SF Done#0",
+        "table": "TMTask",
+        "fields": [
+          {
+            "field": "status",
+            "before": 0,
+            "after": 3
+          },
+          {
+            "field": "stopDate",
+            "before": null,
+            "after": "date:2026-07-05"
+          },
+          {
+            "field": "userModificationDate",
+            "before": "date:2026-07-05",
+            "after": "date:2026-07-05"
+          }
+        ]
+      }
+    ]
+  }
+}

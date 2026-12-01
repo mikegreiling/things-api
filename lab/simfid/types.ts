@@ -54,11 +54,19 @@ export interface NormalizedChange {
   fields: NormalizedFieldChange[];
 }
 
+/**
+ * An order case's projection (order.ts): per declared container, the ordered
+ * fixture-title list before and after the op (`A = B` marks a tie).
+ */
+export type OrderProjection = Record<string, { before: string[]; after: string[] }>;
+
 /** A delta with every uuid/clock/index normalized; the unit of comparison + the golden shape. */
 export interface NormalizedDelta {
   inserted: NormalizedRow[];
   deleted: { placeholder: string; table: string }[];
   changed: NormalizedChange[];
+  /** Order cases only: the container projections the comparator judges instead of the order columns. */
+  order?: OrderProjection;
 }
 
 /** Per-op comparison outcome. */
@@ -67,7 +75,7 @@ export type VerdictKind = "MATCH" | "TOLERATED" | "DIVERGENT";
 /** One field-level difference between the sim and app normalized deltas. */
 export interface Difference {
   /** insert / delete / change / row-presence. */
-  class: "inserted" | "deleted" | "changed" | "row-missing" | "row-extra";
+  class: "inserted" | "deleted" | "changed" | "row-missing" | "row-extra" | "order" | "order-pre";
   table: string;
   placeholder: string;
   field?: string;
@@ -92,7 +100,27 @@ export interface OpVerdict {
 export type Provenance =
   | { source: "clone-drive"; runId: string; note?: string }
   | { source: "rsim-evidence"; ref: string; note?: string }
-  | { source: "suite-evidence"; ref: string; note?: string };
+  | { source: "suite-evidence"; ref: string; note?: string }
+  /** A checked-in app capture (app-golden/<id>.json, `anchor: "app-captured"`): real app truth, frozen. */
+  | { source: "app-captured"; ref: string; note?: string }
+  /**
+   * A checked-in SIMULATOR output (app-golden/<id>.json, `anchor: "simulator-anchored"`):
+   * a regression anchor against simulator edits, NOT app-verified.
+   */
+  | { source: "simulator-anchored"; ref: string; note?: string };
+
+/** What a checked-in app-golden/<id>.json holds. */
+export interface FrozenGolden {
+  /** `app-captured` = a real app capture; `simulator-anchored` = frozen simulator output (NOT app truth). */
+  anchor: "app-captured" | "simulator-anchored";
+  /** Where the delta came from (a clone run id, or the derivation it was frozen from). */
+  source: string;
+  /** The app version + golden an app capture was taken under (app-captured only). */
+  app?: string;
+  /** The evidence the case cites (cases.ts `evidence`). */
+  evidence: string;
+  delta: NormalizedDelta;
+}
 
 /** A checked-in golden app delta (normalized) with its provenance. */
 export interface AppGolden {

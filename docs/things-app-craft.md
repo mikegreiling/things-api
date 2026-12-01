@@ -571,6 +571,10 @@ In a repeating project's template, the bar under the title is labeled with the r
 
 Evidence: [lab/uifix1-repeat-bar-and-picker.md](lab/uifix1-repeat-bar-and-picker.md) §1.2–§1.3 (UIFIX1 census, golden-v5 / 3.24 build 32400006 and golden-v6 / 3.25 build 32500008, macOS 15.7.7 guests, 2026-11-24).
 
+## 16. One re-entry rule, kept exactly, across every way a row can arrive (SFORD1, 2026-11-30, golden-v6 / Things 3.25 build 32500008)
+
+Whatever moves a to-do — a URL `list-id=`, an AppleScript `move … to list "Inbox"`, a `when=` change of stage — Things decides where it lands by what KIND of place it lands in, and nothing else: a project root or a heading puts it after the last row, the Inbox, a loose list or an area's direct members put it before the first, always exactly 1000 away (captured through the shipped CLI on 3.25: `1000 → 2000` into a project and under a heading, `−2000 → −3000` into an area, `−2510 → −3510` into the Inbox), and a move into the place the row already is moves nothing. SIT7 measured the same rule on 3.22.11 in July, and the o-suite's O22–O30 rows have re-locked it on every golden since. A rule that simple and that stable is what made it possible to write it into the simulator from six captured numbers and have every order case agree with the real app on the first run after ([lab/sford1-order-and-view-parity.md](lab/sford1-order-and-view-parity.md) §2.1).
+
 ## Edge cases this project routed through
 
 Project-side context: the modeling problems the app's craft created for us. Brief by design — the app engineering above is the star; these are where we had to build to match it.

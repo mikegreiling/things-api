@@ -1,0 +1,100 @@
+{
+  "anchor": "simulator-anchored",
+  "source": "simulator output + rsim-evidence derivation",
+  "evidence": "RSIM-P P2 (docs/lab/rsim-results.md §RSIM-P)",
+  "delta": {
+    "inserted": [],
+    "deleted": [],
+    "changed": [
+      {
+        "placeholder": "heading:SF Phase 1#0",
+        "table": "TMTask",
+        "fields": [
+          {
+            "field": "status",
+            "before": 0,
+            "after": 3
+          },
+          {
+            "field": "stopDate",
+            "before": null,
+            "after": "date:2026-07-05"
+          },
+          {
+            "field": "userModificationDate",
+            "before": "date:2026-05-28",
+            "after": "date:2026-07-05"
+          }
+        ]
+      },
+      {
+        "placeholder": "project:SF Repeating Ops#0",
+        "table": "TMTask",
+        "fields": [
+          {
+            "field": "start",
+            "before": 2,
+            "after": 1
+          },
+          {
+            "field": "status",
+            "before": 0,
+            "after": 3
+          },
+          {
+            "field": "stopDate",
+            "before": null,
+            "after": "date:2026-07-05"
+          },
+          {
+            "field": "userModificationDate",
+            "before": "date:2026-05-28",
+            "after": "date:2026-07-05"
+          }
+        ]
+      },
+      {
+        "placeholder": "todo:SF Direct Child#0",
+        "table": "TMTask",
+        "fields": [
+          {
+            "field": "status",
+            "before": 0,
+            "after": 3
+          },
+          {
+            "field": "stopDate",
+            "before": null,
+            "after": "date:2026-07-05"
+          },
+          {
+            "field": "userModificationDate",
+            "before": "date:2026-05-28",
+            "after": "date:2026-07-05"
+          }
+        ]
+      },
+      {
+        "placeholder": "todo:SF Under Heading#0",
+        "table": "TMTask",
+        "fields": [
+          {
+            "field": "status",
+            "before": 0,
+            "after": 3
+          },
+          {
+            "field": "stopDate",
+            "before": null,
+            "after": "date:2026-07-05"
+          },
+          {
+            "field": "userModificationDate",
+            "before": "date:2026-05-28",
+            "after": "date:2026-07-05"
+          }
+        ]
+      }
+    ]
+  }
+}
