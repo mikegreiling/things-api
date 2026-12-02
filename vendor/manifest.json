@@ -9,11 +9,11 @@
     "cfBundleVersion": "32500008",
     "urlNote": "The download URL is UNVERSIONED \u2014 static.culturedcode.com/things/Things3.zip always serves the current release, so this manifest describes whatever build was current at downloadedAt. Historical zips are banked OUTSIDE the repo at /Volumes/Workspace/things-releases/ (the repo keeps exactly one vendored zip, gitignored).",
     "parity": {
-      "hostMasBuild": "not yet observed (the host was still on MAS 3.24.2 / 32402507 on 2026-11-24)",
+      "hostMasBuild": "32500508 (Mac App Store 3.25, installed on the host 2026-11-25, read 2026-12-02)",
       "sdefSha256": "069e9ed6ae8a0f101cc76a66d4a971858b96e24305cbda61be58165eb0171219",
-      "sdefIdenticalToMas": null,
+      "sdefIdenticalToMas": true,
       "thingscliPresent": true,
-      "note": "The 3.25 MAS build has not reached the host yet, so MAS parity is unmeasured. The sdef CHANGED for the first time since 3.22.11: the whole diff is the removal of two hidden commands (`filter by previous top tag` THGSfptt, `filter by next top tag` THGSfntt), unused by things-api; all seven `_private_experimental_` declarations remain. 3.25 is the touch-input release (touchscreen MacBook Pro support). Signed 2026-11-24, LSMinimumSystemVersion unchanged at 13.3, DTPlatformVersion 27.2. Banked at /Volumes/Workspace/things-releases/Things3-3.25-32500008.zip."
+      "note": "MAS parity measured 2026-12-02: the host's App Store 3.25 (build 32500508) carries a byte-identical sdef. The sdef CHANGED for the first time since 3.22.11: the whole diff is the removal of two hidden commands (`filter by previous top tag` THGSfptt, `filter by next top tag` THGSfntt), unused by things-api; all seven `_private_experimental_` declarations remain. 3.25 is the touch-input release (touchscreen MacBook Pro support). Signed 2026-11-24, LSMinimumSystemVersion unchanged at 13.3, DTPlatformVersion 27.2. Banked at /Volumes/Workspace/things-releases/Things3-3.25-32500008.zip."
     }
   }
 }
