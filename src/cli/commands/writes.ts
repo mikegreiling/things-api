@@ -303,11 +303,16 @@ function headingPlacement(
   return undefined;
 }
 
-/** Add the mandatory GUI-drive acknowledgement to a ui-vector command. */
-function addDriveGuiFlag(cmd: Command): Command {
+/**
+ * Add the mandatory GUI-drive acknowledgement to a ui-vector command.
+ * `requiredWhen` qualifies it for a command that drives the app only on some
+ * spellings (e.g. "with a placement flag").
+ */
+function addDriveGuiFlag(cmd: Command, requiredWhen?: string): Command {
   return cmd.option(
     "--dangerously-drive-gui",
-    "required: visibly drives the Things app to make a change it offers nowhere else; " +
+    `required${requiredWhen === undefined ? "" : ` ${requiredWhen}`}: visibly drives the ` +
+      "Things app to make a change it offers nowhere else; " +
       "also needs `things config set ui-enabled true`. Driving the app can take over a " +
       "minute on a large database, so allow a generous timeout (180s or more) — if your own " +
       "timeout stops the command first you get empty output, not a result. A timeout or empty " +
@@ -1859,16 +1864,23 @@ export function registerWriteCommands(program: Command): void {
   // candidates.
 
   addPlacementFlags(
-    addCompoundWriteFlags(
-      project
-        .command("add-heading <project> <title>")
-        .description(
-          "Create a heading inside an existing project; its uuid is printed on success. The " +
-            "project must name an existing project (uuid or unique name). Uses the Things proxy " +
-            "shortcuts — run `things setup` once first. By default the heading is " +
-            "appended; a placement flag positions it among the project's headings (that leg " +
-            "needs `things config set allow-experimental true`).",
-        ),
+    addDriveGuiFlag(
+      addCompoundWriteFlags(
+        project
+          .command("add-heading <project> <title>")
+          .description(
+            "Create a heading inside an existing project; its uuid is printed on success. The " +
+              "project must name an existing project (uuid or unique name). Uses the Things " +
+              "proxy shortcuts — run `things setup` once first. By default the heading is " +
+              "appended. A placement flag positions it among the project's headings, which " +
+              "drives the app the way `things project move-heading` does: enable it once with " +
+              "`things config set ui-enabled true` and pass --dangerously-drive-gui. Without " +
+              "either, a positioned add is refused before anything is created; if the heading " +
+              "is created but cannot then be positioned, the command fails (exit 3) and prints " +
+              "the new heading's uuid.",
+          ),
+      ),
+      "with a placement flag",
     ),
   ).action(
     async (projectRef: string, title: string, opts: WriteFlagOpts & Record<string, unknown>) => {

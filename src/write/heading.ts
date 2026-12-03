@@ -14,6 +14,7 @@
  */
 import { resolveTaskUuidPrefix } from "../read/queries.ts";
 import {
+  refusalBeforeGuiLeg,
   runLockedComposite,
   runMutation,
   type MutationResult,
@@ -51,13 +52,19 @@ export type AddHeadingResult = MutationResult | HeadingPlacementFailed;
 /**
  * Create a heading, then (when a placement is given) position it among the
  * project's headings with a `project.move-heading` leg — the "create +
- * move-heading leg" compilation of spec §2. Default (no placement) appends. The
- * create lands first and PERSISTS even if the placement leg fails; a failed
- * placement returns a `heading-placement-failed` result naming the created
- * heading's uuid. Where the heading then sits depends on how far the placement
- * leg got: a leg refused before it touched the app leaves it at the end, while a
- * leg that ran part-way can leave it anywhere among the project's headings.
- * Dry-run plans the create only.
+ * move-heading leg" compilation of spec §2. Default (no placement) appends.
+ *
+ * The placement leg drives the GUI, so it needs `ui-enabled` and the caller's
+ * `dangerouslyDriveGui` acknowledgement (passed through in `options`). When the
+ * leg would be refused for either reason, the WHOLE verb is refused BEFORE the
+ * create — nothing is created, and the result is the leg's own refusal (ruling
+ * 2026-12-03). Past that point the create lands first and PERSISTS even if the
+ * placement leg fails; a failed placement returns a `heading-placement-failed`
+ * result naming the created heading's uuid. Where the heading then sits depends
+ * on how far the placement leg got: a leg refused before it touched the app
+ * leaves it at the end, while a leg that ran part-way can leave it anywhere
+ * among the project's headings. Dry-run plans the create only (after the same
+ * up-front refusal).
  */
 export async function runAddHeading(
   deps: WriteDeps,
@@ -66,7 +73,20 @@ export async function runAddHeading(
   placement: HeadingPlacement | undefined,
   options: WriteOptions = {},
 ): Promise<AddHeadingResult> {
-  const create = await runMutation(deps, "project.add-heading", { project, title }, options);
+  if (placement !== undefined) {
+    // The heading to move does not exist yet; the up-front gates read no rows.
+    const refusal = refusalBeforeGuiLeg(
+      deps,
+      "project.move-heading",
+      { project, headings: [], placement },
+      options,
+    );
+    if (refusal !== null) return refusal;
+  }
+  // The acknowledgement is for the placement leg's GUI drive only: on the create
+  // it would also lift the disruption ceiling (runMutation), which nobody asked for.
+  const { dangerouslyDriveGui: _placementOnly, ...createOptions } = options;
+  const create = await runMutation(deps, "project.add-heading", { project, title }, createOptions);
   if (placement === undefined || create.kind !== "ok" || create.uuid === null) return create;
   const move = await runMutation(
     deps,

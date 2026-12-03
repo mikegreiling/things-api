@@ -2306,7 +2306,16 @@ async function runHeadingReorderUnlocked(
     deps,
     op,
     { project: { uuid: projectUuid }, headings: movees, placement },
-    { ...legOptions(options), ...(options.dryRun === true && { dryRun: true }) },
+    {
+      ...legOptions(options),
+      // The heading re-rank IS a GUI drive: forward the caller's acknowledgement
+      // here, not through legOptions — on the other legs it would lift their
+      // disruption ceiling (runMutation) and change which of them may run.
+      ...(options.dangerouslyDriveGui !== undefined && {
+        dangerouslyDriveGui: options.dangerouslyDriveGui,
+      }),
+      ...(options.dryRun === true && { dryRun: true }),
+    },
   );
 
   if (options.dryRun === true) {

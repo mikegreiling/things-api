@@ -180,6 +180,25 @@ describe("project.add-heading", () => {
   });
 });
 
+/** A disabled GUI vector: the shape `ui-enabled false` gives the real one. */
+function disabledUiVector(): WriteVector {
+  return {
+    id: "ui",
+    drivesGui: true,
+    matrix: {
+      "project.move-heading": {
+        support: "no",
+        disruption: 3,
+        validation: "validated",
+        notes: "the ui vector is disabled",
+      },
+    },
+    async execute() {
+      throw new Error("a disabled vector is never dispatched");
+    },
+  };
+}
+
 describe("add-heading with a placement (runAddHeading)", () => {
   /**
    * A move-heading GUI-drive vector that WRONGLY does nothing: the drive is sent
@@ -247,26 +266,34 @@ describe("add-heading with a placement (runAddHeading)", () => {
     expect(result.detail).not.toContain("appended at the end");
   });
 
-  it("a placement leg refused before it touches the app is still heading-placement-failed (left at the end)", async () => {
+  it("a placement leg refused after the create is still heading-placement-failed (left at the end)", async () => {
     const proj = seedProject(fixture.db, { title: "Dest" });
     seedHeading(fixture.db, { title: "First", project: proj, index: 1 });
+    // A completed heading is not in the project view, so it cannot anchor a
+    // placement — a refusal only the leg's own row read can make.
+    const done = seedHeading(fixture.db, {
+      title: "Done",
+      project: proj,
+      index: 2,
+      status: "completed",
+    });
     let created: string | null = null;
     const { vector: create } = fakeVector(() => {
       created = seedHeading(fixture.db, {
         title: "New",
         project: proj,
-        index: 2,
+        index: 3,
         creationDate: NOW_EPOCH,
       });
       return OK();
     });
     const { vector: move, calls: moveCalls } = inertMoveHeadingVector();
-    // No GUI-drive opt-in: the move-heading leg is refused before dispatch.
     const result = await runAddHeading(
-      { ...deps(create), vectors: [create, move] },
+      guiDeps(create, move),
       { uuid: proj },
       "New",
-      { position: "first" },
+      { after: done },
+      { dangerouslyDriveGui: true },
     );
     expect(moveCalls).toHaveLength(0);
     expect(result.kind).toBe("heading-placement-failed");
@@ -274,6 +301,162 @@ describe("add-heading with a placement (runAddHeading)", () => {
     expect(result.uuid).toBe(created);
     expect(result.failed.kind).toBe("blocked");
     expect(result.detail).toContain("left at the end");
+  });
+
+  /** Deps with a create vector and a move-heading GUI vector, the GUI host set up. */
+  function guiDeps(create: WriteVector, move: WriteVector, uiEnabled = true): WriteDeps {
+    return {
+      ...deps(create),
+      vectors: [create, move],
+      config: { ...CONFIG, ui: { enabled: uiEnabled } },
+      uiCapability: () => ({
+        mode: "helpers",
+        detail: "the helpers hold Accessibility and app control for System Events",
+        remediation: [],
+        host: { bundleId: "com.example.test", name: "TestHost" },
+      }),
+    };
+  }
+
+  /** A move-heading GUI vector that lands the drive: the named heading goes first. */
+  function landingMoveHeadingVector(): { vector: WriteVector; calls: CompiledInvocation[] } {
+    const calls: CompiledInvocation[] = [];
+    return {
+      calls,
+      vector: {
+        id: "ui",
+        drivesGui: true,
+        matrix: {
+          "project.move-heading": { support: "yes", disruption: 0, validation: "validated" },
+        },
+        async execute(invocation) {
+          calls.push(invocation);
+          const params = invocation.opParams as { headings: string[] };
+          fixture.db
+            .prepare('UPDATE TMTask SET "index" = -100 WHERE uuid = ?')
+            .run(params.headings[0] ?? "");
+          return OK();
+        },
+      },
+    };
+  }
+
+  function headingCount(proj: string): number {
+    return (
+      fixture.db
+        .prepare("SELECT COUNT(*) AS n FROM TMTask WHERE type = 2 AND project = ?")
+        .get(proj) as { n: number }
+    ).n;
+  }
+
+  it("with the acknowledgement, the placement leg receives it and the heading lands first", async () => {
+    const proj = seedProject(fixture.db, { title: "Dest" });
+    seedHeading(fixture.db, { title: "First", project: proj, index: 1 });
+    seedHeading(fixture.db, { title: "Second", project: proj, index: 2 });
+    let created: string | null = null;
+    const { vector: create } = fakeVector(() => {
+      created = seedHeading(fixture.db, {
+        title: "New",
+        project: proj,
+        index: 3,
+        creationDate: NOW_EPOCH,
+      });
+      return OK();
+    });
+    const { vector: move, calls: moveCalls } = landingMoveHeadingVector();
+    const result = await runAddHeading(
+      guiDeps(create, move),
+      { uuid: proj },
+      "New",
+      { position: "first" },
+      { verifyTimeoutMs: 50, dangerouslyDriveGui: true },
+    );
+    expect(moveCalls).toHaveLength(1);
+    expect(result.kind).toBe("ok");
+    if (result.kind !== "ok") return;
+    expect(result.uuid).toBe(created);
+    const order = (
+      fixture.db
+        .prepare(`SELECT uuid FROM TMTask WHERE type = 2 AND project = ? ORDER BY "index"`)
+        .all(proj) as { uuid: string }[]
+    ).map((r) => r.uuid);
+    expect(order[0]).toBe(created);
+    // Both legs ran and verified: the create, then the acknowledged placement.
+    const legs = auditRecords.filter((r) => r.result === "ok").map((r) => r.op);
+    expect(legs).toEqual(["project.add-heading", "project.move-heading"]);
+  });
+
+  it("without the acknowledgement, a positioned add is refused before the create with move-heading's own refusal", async () => {
+    const proj = seedProject(fixture.db, { title: "Dest" });
+    const first = seedHeading(fixture.db, { title: "First", project: proj, index: 1 });
+    const { vector: create, calls: createCalls } = fakeVector(() => OK());
+    const { vector: move, calls: moveCalls } = inertMoveHeadingVector();
+    const before = headingCount(proj);
+    const result = await runAddHeading(guiDeps(create, move), { uuid: proj }, "New", {
+      position: "first",
+    });
+    expect(createCalls).toHaveLength(0);
+    expect(moveCalls).toHaveLength(0);
+    expect(headingCount(proj)).toBe(before);
+    expect(result.kind).toBe("blocked");
+    // The same refusal `project move-heading` gives for the same cause.
+    const direct = await runMutation(guiDeps(create, move), "project.move-heading", {
+      project: { uuid: proj },
+      headings: [first],
+      placement: { position: "first" },
+    });
+    expect(direct.kind).toBe("blocked");
+    if (result.kind !== "blocked" || direct.kind !== "blocked") return;
+    expect(result.hazard).toBe("H-UI-DRIVE");
+    expect({ ...result, op: direct.op }).toEqual(direct);
+  });
+
+  it("with ui-enabled off, a positioned add is refused before the create, as move-heading is", async () => {
+    const proj = seedProject(fixture.db, { title: "Dest" });
+    const first = seedHeading(fixture.db, { title: "First", project: proj, index: 1 });
+    const { vector: create, calls: createCalls } = fakeVector(() => OK());
+    const ui = disabledUiVector();
+    const before = headingCount(proj);
+    const result = await runAddHeading(
+      guiDeps(create, ui, false),
+      { uuid: proj },
+      "New",
+      { position: "first" },
+      { dangerouslyDriveGui: true },
+    );
+    expect(createCalls).toHaveLength(0);
+    expect(headingCount(proj)).toBe(before);
+    expect(result.kind).toBe("unsupported");
+    const direct = await runMutation(
+      guiDeps(create, ui, false),
+      "project.move-heading",
+      { project: { uuid: proj }, headings: [first], placement: { position: "first" } },
+      { dangerouslyDriveGui: true },
+    );
+    expect(result).toEqual(direct);
+  });
+
+  it("without a position, add-heading needs no acknowledgement and never consults the GUI", async () => {
+    const proj = seedProject(fixture.db, { title: "Dest" });
+    let created: string | null = null;
+    const { vector: create, calls: createCalls } = fakeVector(() => {
+      created = seedHeading(fixture.db, {
+        title: "New",
+        project: proj,
+        index: 1,
+        creationDate: NOW_EPOCH,
+      });
+      return OK();
+    });
+    const result = await runAddHeading(
+      guiDeps(create, disabledUiVector(), false),
+      { uuid: proj },
+      "New",
+      undefined,
+    );
+    expect(createCalls).toHaveLength(1);
+    expect(result.kind).toBe("ok");
+    if (result.kind === "ok") expect(result.uuid).toBe(created);
   });
 });
 

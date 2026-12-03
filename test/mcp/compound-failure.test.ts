@@ -231,6 +231,28 @@ describe("MCP compound writes with a failed part are tool errors", () => {
     expect(error.details.uuid).toBe("head-new");
   });
 
+  it("heading add_heading hands dangerously_drive_gui to the placement", async () => {
+    const project = seedProject(fixture.db, { title: "A-Proj" });
+    const seen: unknown[] = [];
+    writeOverrides.addHeading = async (_p, _t, _placement, options) => {
+      seen.push(options);
+      return { ...OK_LEG, op: "project.add-heading", uuid: "head-new" };
+    };
+    await connect();
+    const result = await client.callTool({
+      name: "heading",
+      arguments: {
+        action: "add_heading",
+        project,
+        title: "New",
+        first: true,
+        dangerously_drive_gui: true,
+      },
+    });
+    expect(result.isError).not.toBe(true);
+    expect(seen[0]).toMatchObject({ dangerouslyDriveGui: true });
+  });
+
   it("move_todo whose placement failed after the membership landed is an error", async () => {
     writeOverrides.moveTodos = async () => ({
       kind: "move-placement-failed",

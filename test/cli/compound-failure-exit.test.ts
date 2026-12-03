@@ -144,6 +144,52 @@ describe("CLI exit 3 when the second part of a write did not land", () => {
     expect(env.error.detail.uuid).toBe("head-new");
   });
 
+  it("project add-heading --dangerously-drive-gui hands the acknowledgement to the placement", async () => {
+    const project = seedProject(fixture.db, { title: "A-Proj" });
+    const seen: { placement: unknown; options: unknown }[] = [];
+    writeOverrides.addHeading = async (_p, _t, placement, options) => {
+      seen.push({ placement, options });
+      return { ...OK_LEG, op: "project.add-heading", uuid: "head-new" };
+    };
+    await run(["project", "add-heading", project, "New", "--first", "--dangerously-drive-gui"]);
+    expect(process.exitCode).toBe(ExitCode.Ok);
+    expect(seen[0]?.placement).toEqual({ position: "first" });
+    expect(seen[0]?.options).toMatchObject({ dangerouslyDriveGui: true });
+  });
+
+  it("project add-heading without a position needs no acknowledgement", async () => {
+    const project = seedProject(fixture.db, { title: "A-Proj" });
+    const seen: { placement: unknown; options: unknown }[] = [];
+    writeOverrides.addHeading = async (_p, _t, placement, options) => {
+      seen.push({ placement, options });
+      return { ...OK_LEG, op: "project.add-heading", uuid: "head-new" };
+    };
+    await run(["project", "add-heading", project, "New"]);
+    expect(process.exitCode).toBe(ExitCode.Ok);
+    expect(seen[0]?.placement).toBeUndefined();
+    expect(seen[0]?.options).not.toHaveProperty("dangerouslyDriveGui");
+  });
+
+  it("project add-heading refused before the create exits 4 with move-heading's refusal code", async () => {
+    const project = seedProject(fixture.db, { title: "A-Proj" });
+    writeOverrides.addHeading = async () => ({
+      kind: "blocked",
+      op: "project.move-heading",
+      reason: "hazard",
+      hazard: "H-UI-DRIVE",
+      detail: "this operation drives the local Things app",
+      remediation: "pass dangerouslyDriveGui (--dangerously-drive-gui) to proceed",
+    });
+    await run(["project", "add-heading", project, "New", "--first", "--json"]);
+    expect(process.exitCode).toBe(ExitCode.Blocked);
+    const env = JSON.parse(stdout.join("").trim().split("\n").at(-1) ?? "") as {
+      ok: boolean;
+      error: { code: string };
+    };
+    expect(env.ok).toBe(false);
+    expect(env.error.code).toBe("blocked:H-UI-DRIVE");
+  });
+
   it("todo move exits 3 when the membership landed but the placement did not", async () => {
     const proj = seedProject(fixture.db, { title: "P" });
     const t = seedTodo(fixture.db, { title: "T", start: "inbox" });
