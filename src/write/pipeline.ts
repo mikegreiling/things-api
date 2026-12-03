@@ -83,8 +83,8 @@ import { assertOperationParams } from "./param-schema.ts";
 import { computeCompletionContext, type CompletionContext } from "./completion-context.ts";
 import { assessOffRuleFirst } from "./repeat-anchor.ts";
 import type { RepeatRuleParams, RescheduleRepeatParams } from "./operations.ts";
-import { planVector } from "./planner.ts";
-import { isRepeatingTemplate, type PreState } from "./pre-state.ts";
+import { planVector, type PlanCandidate } from "./planner.ts";
+import { emptyPreState, isRepeatingTemplate, type PreState } from "./pre-state.ts";
 import {
   restoreModDates,
   type ModRestoreTarget,
@@ -962,6 +962,127 @@ function closeSummaryIntent(
   appendSummaryIntent(deps, op, keyed, result);
 }
 
+/** The per-call acknowledgements a guard reads, picked off the write options. */
+function acknowledgementsOf(options: WriteOptions): Acknowledgements {
+  return {
+    ...(options.acknowledgeChecklistReset !== undefined && {
+      acknowledgeChecklistReset: options.acknowledgeChecklistReset,
+    }),
+    ...(options.acknowledgeProjectReopen !== undefined && {
+      acknowledgeProjectReopen: options.acknowledgeProjectReopen,
+    }),
+    ...(options.dangerouslyPermanent !== undefined && {
+      dangerouslyPermanent: options.dangerouslyPermanent,
+    }),
+    ...(options.acknowledgeTagSubtree !== undefined && {
+      acknowledgeTagSubtree: options.acknowledgeTagSubtree,
+    }),
+    ...(options.allowNonEmptyArea !== undefined && {
+      allowNonEmptyArea: options.allowNonEmptyArea,
+    }),
+    ...(options.dangerouslyDriveGui !== undefined && {
+      dangerouslyDriveGui: options.dangerouslyDriveGui,
+    }),
+  };
+}
+
+type PolicyPlan =
+  | { kind: "selected"; appRunning: boolean; candidate: PlanCandidate }
+  | { kind: "refused"; audit: AuditRecord["result"]; result: MutationResult };
+
+/**
+ * Vector planning under the disruption policy — the one place a mutation's
+ * vector is chosen, and the refusal it gets when none can carry it. Shared by
+ * `runMutation` and `refusalBeforeGuiLeg`, so the two can never disagree.
+ */
+function planUnderPolicy<K extends OperationKind>(
+  deps: WriteDeps,
+  op: K,
+  params: OperationParamsMap[K],
+  options: WriteOptions,
+): PolicyPlan {
+  const spec = COMMANDS[op] as CommandSpec<K>;
+  const config = deps.config;
+  // The GUI-drive acknowledgement is the second of the ui vector's two keys;
+  // it also lifts the disruption ceiling to the top tier so the caller does
+  // not additionally need --allow-very-disruptive for a change they already
+  // acknowledged drives the GUI.
+  const maxDisruption: DisruptionTier =
+    options.dangerouslyDriveGui === true ? 3 : (options.maxDisruption ?? config.maxDisruption);
+  const appRunning = (deps.isAppRunning ?? defaultIsAppRunning)();
+  const plan = planVector(op, deps.vectors, {
+    maxDisruption,
+    appRunning,
+    allowExperimental: config.allowExperimental,
+    ...(spec.vectorsFor !== undefined && { allowVectors: spec.vectorsFor(params) }),
+    ...(options.vector !== undefined && { forcedVector: options.vector }),
+  });
+  if (plan.kind === "unsupported") {
+    return {
+      kind: "refused",
+      audit: "unsupported",
+      result: { kind: "unsupported", op, considered: plan.considered },
+    };
+  }
+  if (plan.kind === "tier-blocked") {
+    return {
+      kind: "refused",
+      audit: blockedCode({ reason: "disruption-tier" }),
+      result: {
+        kind: "blocked",
+        op,
+        reason: "disruption-tier",
+        detail:
+          `operation needs disruption tier ${plan.requiredTier} ` +
+          `(app ${appRunning ? "running" : "closed — launch required"}), ` +
+          `policy allows ${plan.maxDisruption}`,
+        remediation: "pass --allow-disruptive / raise maxDisruption, or launch Things first",
+      },
+    };
+  }
+  return { kind: "selected", appRunning, candidate: plan.candidate };
+}
+
+/**
+ * The refusal a GUI-driven leg would get no matter which rows it names — a
+ * missing `dangerouslyDriveGui` acknowledgement (the leg's own H-UI-DRIVE
+ * guard) or no vector able to carry it (`ui-enabled` off) — or null when the
+ * leg would get past both. Nothing is read, locked, dispatched or audited.
+ * For a composite that creates a row and then drives the GUI to place it: asked
+ * BEFORE the create, so a placement that cannot be attempted refuses with
+ * nothing created, in the words the leg itself would use.
+ */
+export function refusalBeforeGuiLeg<K extends OperationKind>(
+  deps: WriteDeps,
+  op: K,
+  params: OperationParamsMap[K],
+  options: WriteOptions = {},
+): MutationResult | null {
+  const spec = COMMANDS[op] as CommandSpec<K>;
+  const block = evaluateGuards(
+    spec.hazards.filter((h) => h === "H-UI-DRIVE"),
+    {
+      op,
+      params: params as Record<string, unknown>,
+      pre: emptyPreState(),
+      acks: acknowledgementsOf(options),
+      ...(options.vector !== undefined && { forcedVector: options.vector }),
+    },
+  );
+  if (block !== null) {
+    return {
+      kind: "blocked",
+      op,
+      reason: "hazard",
+      hazard: block.hazard,
+      detail: block.detail,
+      remediation: block.remediation,
+    };
+  }
+  const plan = planUnderPolicy(deps, op, params, options);
+  return plan.kind === "refused" ? plan.result : null;
+}
+
 export async function runMutation<K extends OperationKind>(
   deps: WriteDeps,
   op: K,
@@ -1037,12 +1158,6 @@ export async function runMutation<K extends OperationKind>(
   const spec = COMMANDS[op] as CommandSpec<K>;
   const config = deps.config;
   const actor = options.actor ?? config.actor;
-  // The GUI-drive acknowledgement is the second of the ui vector's two keys;
-  // it also lifts the disruption ceiling to the top tier so the caller does
-  // not additionally need --allow-very-disruptive for a change they already
-  // acknowledged drives the GUI.
-  const maxDisruption: DisruptionTier =
-    options.dangerouslyDriveGui === true ? 3 : (options.maxDisruption ?? config.maxDisruption);
 
   const audit = (partial: Partial<AuditRecord> & { result: AuditRecord["result"] }): void => {
     const fp = deps.fingerprint();
@@ -1185,26 +1300,7 @@ export async function runMutation<K extends OperationKind>(
     }
 
     // 3b. Guards.
-    const acks: Acknowledgements = {
-      ...(options.acknowledgeChecklistReset !== undefined && {
-        acknowledgeChecklistReset: options.acknowledgeChecklistReset,
-      }),
-      ...(options.acknowledgeProjectReopen !== undefined && {
-        acknowledgeProjectReopen: options.acknowledgeProjectReopen,
-      }),
-      ...(options.dangerouslyPermanent !== undefined && {
-        dangerouslyPermanent: options.dangerouslyPermanent,
-      }),
-      ...(options.acknowledgeTagSubtree !== undefined && {
-        acknowledgeTagSubtree: options.acknowledgeTagSubtree,
-      }),
-      ...(options.allowNonEmptyArea !== undefined && {
-        allowNonEmptyArea: options.allowNonEmptyArea,
-      }),
-      ...(options.dangerouslyDriveGui !== undefined && {
-        dangerouslyDriveGui: options.dangerouslyDriveGui,
-      }),
-    };
+    const acks = acknowledgementsOf(options);
     const block: GuardBlock | null = evaluateGuards(spec.hazards, {
       op,
       params: params as Record<string, unknown>,
@@ -1278,31 +1374,12 @@ export async function runMutation<K extends OperationKind>(
     }
 
     // 4. Vector planning under the disruption policy.
-    const appRunning = (deps.isAppRunning ?? defaultIsAppRunning)();
-    const plan = planVector(op, deps.vectors, {
-      maxDisruption,
-      appRunning,
-      allowExperimental: config.allowExperimental,
-      ...(spec.vectorsFor !== undefined && { allowVectors: spec.vectorsFor(params) }),
-      ...(options.vector !== undefined && { forcedVector: options.vector }),
-    });
-    if (plan.kind === "unsupported") {
-      audit({ result: "unsupported" });
-      return { kind: "unsupported", op, considered: plan.considered };
+    const plan = planUnderPolicy(deps, op, params, options);
+    if (plan.kind === "refused") {
+      audit({ result: plan.audit });
+      return plan.result;
     }
-    if (plan.kind === "tier-blocked") {
-      audit({ result: blockedCode({ reason: "disruption-tier" }) });
-      return {
-        kind: "blocked",
-        op,
-        reason: "disruption-tier",
-        detail:
-          `operation needs disruption tier ${plan.requiredTier} ` +
-          `(app ${appRunning ? "running" : "closed — launch required"}), ` +
-          `policy allows ${plan.maxDisruption}`,
-        remediation: "pass --allow-disruptive / raise maxDisruption, or launch Things first",
-      };
-    }
+    const { appRunning } = plan;
     const { vector, effectiveTier } = plan.candidate;
 
     // 4b. Experimental canary: the private sdef command can vanish in any

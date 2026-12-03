@@ -178,6 +178,51 @@ describe("universal reorder — kind dispatch", () => {
     expect(h1).toBeTruthy();
   });
 
+  it("a heading re-rank receives the caller's GUI-drive acknowledgement and lands", async () => {
+    const project = seedProject(fixture.db, { title: "P" });
+    const h1 = seedHeading(fixture.db, { title: "H1", project, index: 1 });
+    const h2 = seedHeading(fixture.db, { title: "H2", project, index: 2 });
+    const h3 = seedHeading(fixture.db, { title: "H3", project, index: 3 });
+    // A GUI vector standing in for the heading-row chord drive: it moves the
+    // named heading to the top, as `--start` asks.
+    const driven: string[][] = [];
+    const ui: WriteVector = {
+      id: "ui",
+      drivesGui: true,
+      matrix: {
+        "project.move-heading": { support: "yes", disruption: 0, validation: "validated" },
+      },
+      async execute(invocation) {
+        const { headings } = invocation.opParams as { headings: string[] };
+        driven.push([...headings]);
+        fixture.db
+          .prepare('UPDATE TMTask SET "index" = -100 WHERE uuid = ?')
+          .run(headings[0] ?? "");
+        return { exitCode: 0, stdout: "", stderr: "" };
+      },
+    };
+    const guiDeps = deps([ui], {
+      config: { ...config(), ui: { enabled: true } },
+      uiCapability: uiGranted(),
+    });
+    const refused = await runUniversalReorder(guiDeps, { uuids: [h3], position: { at: "first" } });
+    expect(driven).toHaveLength(0);
+    expect(refused.kind).not.toBe("move-ok");
+    const result = await runUniversalReorder(
+      guiDeps,
+      { uuids: [h3], position: { at: "first" } },
+      { dangerouslyDriveGui: true, verifyTimeoutMs: 50 },
+    );
+    expect(result.kind).toBe("move-ok");
+    expect(driven).toEqual([[h3]]);
+    const order = (
+      fixture.db
+        .prepare(`SELECT uuid FROM TMTask WHERE type = 2 AND project = ? ORDER BY "index"`)
+        .all(project) as { uuid: string }[]
+    ).map((r) => r.uuid);
+    expect(order).toEqual([h3, h1, h2]);
+  });
+
   it("routes a sidebar-area set onto area.reorder (dry-run: sidebar drag)", async () => {
     const a1 = seedArea(fixture.db, "A1", 0);
     seedArea(fixture.db, "A2", 1);

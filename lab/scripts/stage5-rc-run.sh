@@ -107,7 +107,9 @@ guest_helpers_provision "$IP" "$CLI"
 
 echo "[stage5] running the Stage 5 cells…"
 set +e
-lab_ssh "$IP" "THINGS_LAB_BEEPS_OK='${THINGS_LAB_BEEPS_OK:-1}' BASELINE_APP='$BASELINE_APP' bash ~/things-lab/$CELLS_BASE ~/things-lab/bin/node ~/things-lab/things-api" \
+# CELLS_ENV: extra `NAME=value` assignments for the cell script, verbatim (e.g.
+# a section selector: CELLS_ENV="STAGE5_SECTIONS=rc13 RC13_CELLS='R3 R5'").
+lab_ssh "$IP" "${CELLS_ENV:-} THINGS_LAB_BEEPS_OK='${THINGS_LAB_BEEPS_OK:-1}' BASELINE_APP='$BASELINE_APP' bash ~/things-lab/$CELLS_BASE ~/things-lab/bin/node ~/things-lab/things-api" \
   | tee "$ARTIFACTS/stage5-transcript.log"
 RESULT=${PIPESTATUS[0]}
 set -e

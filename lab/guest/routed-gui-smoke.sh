@@ -453,6 +453,21 @@ run_step 0 "project move-heading H3 --first (⌘⌥↑ on the heading row)" \
 check "$(heading_order "$MHP")" "E2E-ROUTED-MH-H3 E2E-ROUTED-MH-H1 E2E-ROUTED-MH-H2" "the full heading order is H3 H1 H2"
 check "$(placement_of "$MH3C")" "- E2E-ROUTED-MH-H3 0" "the moved heading's to-do is still under it"
 
+# reorder of headings: the universal verb's heading re-rank rides the same chord
+# drive, and until 2026-12-03 it was refused although the caller acknowledged.
+run_step 0 "reorder H2 --start (the universal verb's heading re-rank)" \
+  reorder "E2E-ROUTED-MH-H2" --start --dangerously-drive-gui
+check "$(heading_order "$MHP")" "E2E-ROUTED-MH-H2 E2E-ROUTED-MH-H3 E2E-ROUTED-MH-H1" "the full heading order is H2 H3 H1"
+
+# add-heading with a position: the create, then the chord drive places it.
+seed_hproj "E2E-ROUTED-AH"
+AHP=$(uuid_of "E2E-ROUTED-AH")
+check "$(heading_order "$AHP")" "E2E-ROUTED-AH-H1 E2E-ROUTED-AH-H2 E2E-ROUTED-AH-H3" "the headings start in seed order"
+run_step 0 "project add-heading NEW --after-heading H1 (create, then ⌘↑ on the new row)" \
+  project add-heading "$AHP" "E2E-ROUTED-AH-NEW" --after-heading "E2E-ROUTED-AH-H1" --dangerously-drive-gui
+check "$(heading_order "$AHP")" "E2E-ROUTED-AH-H1 E2E-ROUTED-AH-NEW E2E-ROUTED-AH-H2 E2E-ROUTED-AH-H3" \
+  "the new heading sits right after H1, the rest in seed order"
+
 echo "== area reorder (sidebar drag) =="
 run_step 0 "area add (lands last in the sidebar)" area add "E2E-ROUTED-AREA-LAST"
 area_order() { db_rows "SELECT title FROM TMArea ORDER BY \"index\"" | tr '\n' '|' | sed 's/|$//'; }

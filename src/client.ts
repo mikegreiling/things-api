@@ -673,11 +673,13 @@ export interface ThingsClient {
      * Create a heading inside an EXISTING project; the new heading's uuid is
      * on the result. Delivered through the Things proxy shortcuts (run
      * `things setup` once first). A `placement` positions the new
-     * heading among the project's headings via a native `move-heading` leg
-     * (requires allow-experimental); omitted, it appends. Anchor uuids in the
-     * placement are resolved by the caller. When the heading is created but the
-     * placement does not complete, the result is `heading-placement-failed`,
-     * carrying the created heading's uuid.
+     * heading among the project's headings the way `moveHeading` does — it
+     * drives the app, so it needs `ui.enabled` and the `dangerouslyDriveGui`
+     * acknowledgement; omitted, it appends. Without those, a placed add is
+     * refused before anything is created, with `moveHeading`'s own refusal.
+     * Anchor uuids in the placement are resolved by the caller. When the
+     * heading is created but the placement does not complete, the result is
+     * `heading-placement-failed`, carrying the created heading's uuid.
      */
     addHeading(
       project: ContainerRef,
@@ -690,8 +692,9 @@ export interface ThingsClient {
     /**
      * Reposition one or more of a project's headings as an ordered block
      * (selection order = resulting order; children follow). `headings` and the
-     * placement anchors are resolved heading uuids. Native reorder wire
-     * (requires allow-experimental).
+     * placement anchors are resolved heading uuids. Drives the app (keyboard
+     * shortcuts on the heading row), so it needs `ui.enabled` and the
+     * `dangerouslyDriveGui` acknowledgement.
      */
     moveHeading(
       project: ContainerRef,
